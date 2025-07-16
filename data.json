@@ -1,0 +1,62 @@
+[
+    {
+        "id": "u1001",
+        "name": "Matias Escobar",
+        "email": "matias@google.com",
+        "username": "matias345",
+        "password": "123456",
+        "role": "user"
+    },
+    {
+        "id": "u1002",
+        "name": "Diego Martínez",
+        "email": "diego.martinez@outlook.com",
+        "username": "diegom",
+        "role": "admin"
+    },
+    {
+        "id": "u1003",
+        "name": "Lucía Ortega",
+        "email": "lucia.ortega@gmail.com",
+        "username": "luortega",
+        "password": "luciaSecure99",
+        "role": "user"
+    },
+    {
+        "id": "u1004",
+        "name": "Martín Fernández",
+        "email": "martin.fernandez@yahoo.com",
+        "username": "martinfz",
+        "role": "admin"
+    },
+    {
+        "id": "u1005",
+        "name": "Agustina López",
+        "email": "agustina.lopez@gmail.com",
+        "username": "aguslopez",
+        "password": "Agus#2025",
+        "role": "user"
+    },
+    {
+        "id": "u1006",
+        "name": "Federico Castro",
+        "email": "fcastro@hotmail.com",
+        "username": "fedecast",
+        "role": "admin"
+    },
+    {
+        "id": "u1007",
+        "name": "Sebastián Rojas",
+        "email": "sebastian.rojas@gmail.com",
+        "username": "sebasr",
+        "password": "rojasPass88",
+        "role": "user"
+    },
+    {
+        "id": "u1008",
+        "name": "Matias Escobar",
+        "email": "escobarmatiasalejandro92@gmail.com",
+        "username": "matias123",
+        "role": "user"
+    }
+]
