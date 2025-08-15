@@ -11,13 +11,16 @@ List,
 ListItem,
 Divider,
 Box,
+TextField,
+Button,
 } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import CommentIcon from '@mui/icons-material/Comment';
 import type { Task } from '../../interfaces';
-import { Fragment, type FC } from 'react';
-import { useProjectsStore } from '../../hooks';
+import { Fragment, useEffect, useState, type FC } from 'react';
+import { useAuthStore, useProjectsStore, useTasksStore } from '../../hooks';
+import Swal from 'sweetalert2';
 
 interface Props {
 task: Task;
@@ -27,7 +30,62 @@ onDelete: (id: string) => void;
 
 export const TaskCard: FC<Props> = ({ task, onEdit, onDelete }) => {
     
-    const { isEditing } = useProjectsStore();
+    const { isEditing, startOnEditing, startCancelEditing } = useProjectsStore();
+
+    const { user } = useAuthStore();
+
+    const { selectedTask, startEditComment, startOnDeleteComment, setActiveTask } = useTasksStore();
+
+    
+    const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
+    const [editedText, setEditedText] = useState('');
+
+    useEffect(() => {
+        startCancelEditing()
+        
+    }, [task.comments, selectedTask?.comments]);
+
+
+    const onEditComment = (id:string, text: string) => {
+        setActiveTask(task);
+        setEditingCommentId(id);
+        setEditedText(text);
+        startOnEditing()
+    }
+
+    const onDeleteComment = async(id:string, text: string) => {
+        setActiveTask(task);
+        const result = await Swal.fire({
+            title: '¿Estás seguro?',
+            text: `Eliminaras el comentario`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#1976d2',
+            cancelButtonColor: '#d33',
+            confirmButtonText: 'Sí, eliminar',
+            cancelButtonText: 'Cancelar',
+        });
+        if (!result.isConfirmed) return;
+        if(!selectedTask) return;
+        startOnDeleteComment(selectedTask?.id, id, text)
+    }
+
+    const onSaveEditedComment = () => {
+
+        if (!selectedTask || !editingCommentId) return;
+        console.log('paso');
+        startEditComment(selectedTask.id, editingCommentId, editedText);
+        setEditingCommentId(null);
+        setEditedText('');
+        startCancelEditing()
+    };
+
+    const onCancelEdit = () => {
+        setEditingCommentId(null);
+        setEditedText('');
+        startCancelEditing()
+    };
+
 
     return(<Card
         elevation={0}
@@ -79,24 +137,109 @@ export const TaskCard: FC<Props> = ({ task, onEdit, onDelete }) => {
             Comentarios
         </Typography>
         <List dense disablePadding>
-            {task.comments.length === 0 ? (
+        {task.comments.length === 0 ? (
             <ListItem>
-                <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" color="text.secondary">
                 No hay comentarios
-                </Typography>
+            </Typography>
             </ListItem>
-            ) : (
-            task.comments.map(({id, text}, index) => (
+        ) : (
+            task.comments.map(({ id, text, createdBy }, index) => (
                 <Fragment key={id}>
-                {index > 0 && <Divider component="li" />}
-                <ListItem>
+                    {index > 0 && <Divider component="li" />}
+                    <ListItem
+                    sx={{
+                        position: 'relative',
+                        '&:hover .comment-actions': {
+                        opacity: 1,
+                        pointerEvents: 'auto',
+                        },
+                    }}
+                    >
+                    {/* Contenido del comentario */}
+                    <Box sx={{ display: 'flex', alignItems: 'center', flexGrow: 1 }}>
                     <CommentIcon fontSize="small" sx={{ mr: 1 }} />
-                    <Typography variant="body2">{text}</Typography>
-                </ListItem>
+                        {editingCommentId === id ? (
+                            <Box sx={{ flexGrow: 1 }}>
+                            <TextField
+                                fullWidth
+                                size="small"
+                                value={editedText}
+                                onChange={(e) => setEditedText(e.target.value)}
+                                variant="outlined"
+                                autoFocus
+                                />
+                                <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 1, gap: 1 }}>
+                                <Button size="small" variant="contained" onClick={onSaveEditedComment}>
+                                    Guardar
+                                </Button>
+                                <Button size="small" variant="outlined" onClick={onCancelEdit}>
+                                    Cancelar
+                                </Button>
+                                </Box>
+                            </Box>
+                            ) : (
+                            <Typography variant="body2">
+                                <Box
+                                component="span"
+                                color={user?.username === createdBy ? '#1976d2' : 'text.primary'}
+                                >
+                                <strong>@{createdBy} </strong>
+                                </Box>
+                                {text}
+                            </Typography>
+                            )}
+                        </Box>
+
+                        {/* Íconos superpuestos */}
+                        <Box
+                            className="comment-actions"
+                            sx={{
+                            position: 'absolute',
+                            top: 4,
+                            right: 4,
+                            visibility: (user?.username === createdBy && !editingCommentId) ? 'visible' : 'hidden',
+                            gap: 0.5,
+                            opacity: 0,
+                            pointerEvents: 'none',
+                            transition: 'opacity 0.3s ease',
+                            backgroundColor: 'background.paper',
+                            borderRadius: 1,
+                            boxShadow: 1,
+                            zIndex: 1,
+                            transform: 'scale(0.95)',
+                            '&:hover': {
+                                transform: 'scale(1)',
+                            },
+                            '&:hover .comment-actions, &:focus-within .comment-actions': {
+                                opacity: 1,
+                                pointerEvents: 'auto',
+                            }
+
+                        }}
+                        >
+                        <IconButton 
+                            size="small" 
+                            aria-label="editar comentario"
+                            disabled={isEditing}
+                            onClick={()=>onEditComment(id, text)}
+                        >
+                            <EditIcon fontSize="small" />
+                        </IconButton>
+                        <IconButton 
+                            size="small"   
+                            color="error" aria-label="eliminar comentario"
+                            disabled={isEditing}
+                            onClick={()=>onDeleteComment(id, text)}      
+                        >
+                            <DeleteIcon fontSize="small" />
+                        </IconButton>
+                    </Box>
+                    </ListItem>
                 </Fragment>
-            ))
+                ))
             )}
-        </List>
+            </List>
         </CardContent>
 
         {/* Acciones adicionales si las necesitás */}

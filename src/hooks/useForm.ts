@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { v4 as uuidv4 } from 'uuid';
 import type { Comment } from '../interfaces';
 
 
@@ -16,7 +15,7 @@ type FormValidationState<T> = {
 
 
 
-export const useForm =<T extends Record<string, any>>( initialForm: T , formValidations:FormValidations<T> = {}) => {
+export const useForm =<T extends Record<string, any>>( initialForm: T , formValidations:FormValidations<T> = {}, ) => {
     
     const [ formState, setFormState ] = useState( initialForm );
     const [ formValidation, setFormValidation ] = useState<FormValidationState<T>>({});
@@ -40,7 +39,7 @@ export const useForm =<T extends Record<string, any>>( initialForm: T , formVali
     const [commentErrors, setCommentErrors] = useState<string[]>([]);
 
 
-    const validateComments = (comments:Comment[]) => {
+    const validateComments = (comments: { text: string }[]) => {
         const errors = comments.map(c =>
             c.text.trim().length >= 6 ? '' : 'Debe tener al menos 6 caracteres'
         );
@@ -58,12 +57,24 @@ export const useForm =<T extends Record<string, any>>( initialForm: T , formVali
         return true;
     }, [ formValidation ])
 
-    const onAddComment = () => {
-    setFormState({
-        ...formState,
-        comments: [...formState.comments, { id: uuidv4(), text: '' }],
-    });
+    const setCustomValue = <K extends keyof T>(key: K, value: T[K]) => {
+        setFormState(prev => ({
+            ...prev,
+            [key]: value,
+        }));
     };
+
+
+const onAddComment = (createdBy?: string) => {
+    setFormState({
+            ...formState,
+            comments: [
+            ...formState.comments,
+            { text: '', createdBy: createdBy || 'Invitado' },
+            ],
+        });
+    };
+
 
     const onRemoveComment = (index: number) => {
         const updated = formState.comments.filter((_:Comment, i:number) => i !== index);
@@ -134,6 +145,7 @@ export const useForm =<T extends Record<string, any>>( initialForm: T , formVali
         setFormState,
         formSubmitted, 
         setformSubmitted,
+        setCustomValue,
 
         ...formValidation,
         isFormValid

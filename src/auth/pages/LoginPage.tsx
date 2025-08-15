@@ -9,20 +9,39 @@ import {
     Link,
     Typography,
 } from "@mui/material";
-import { GoogleLogin } from "@react-oauth/google";
 import { Link as RouterLink } from "react-router-dom";
 import { useAuthStore, useForm } from "../../hooks";
-import type { CredentialResponse } from '@react-oauth/google';
-import type { FormEvent } from "react";
+import { useEffect, useRef, type FormEvent } from "react";
+import { useGoogleLogin } from '@react-oauth/google';
+import { Google } from "@mui/icons-material";
+import { ErrorMessage } from "../../dashboard";
 
 
 export const LoginPage = () => {
 
-    const { startLoginWithGoogleSignIn, startLoginWithEmailAndPassword } = useAuthStore();
+    const fallbackTimeoutRef = useRef<ReturnType<typeof setTimeout>|null>(null);
+
+    const { startLoginWithGoogleSignIn, startLoginWithEmailAndPassword, isLoading, startOnCheckingLoadingTrue, startOnCheckingLoadingFalse } = useAuthStore();
+
+    const googleLogin = useGoogleLogin({
+        flow: 'auth-code',
+        onSuccess: async (tokenResponse) => {
+            if (fallbackTimeoutRef.current) {
+                clearTimeout(fallbackTimeoutRef.current);
+            }// cancela timeout si se recibe respuesta
+            await onGoogleSignIn(tokenResponse);
+        },
+        onError: () => {
+            if (fallbackTimeoutRef.current) {
+                clearTimeout(fallbackTimeoutRef.current);
+            }
+            startOnCheckingLoadingFalse();
+        }
+    });
     
     const formValidations = {
-        email: [ (value:string) => value.includes('@'), 'El correo debe de tener un @.'] as [(value: string) => boolean, string],
-        password: [ (value:string) => value.length >= 6, 'El password debe de tener más de 6 letras.'] as [(value: string) => boolean, string],
+        email: [ (value:string) => value.includes('@'), 'Ingrese un correo válido.'] as [(value: string) => boolean, string],
+        password: [ (value:string) => value.length >= 6, 'Debe ingresar la contraseña.'] as [(value: string) => boolean, string],
     }
 
     const {email, password, onInputChange, emailValid, passwordValid, formSubmitted, setformSubmitted, isFormValid } = useForm({
@@ -30,9 +49,13 @@ export const LoginPage = () => {
         password:'',
     }, formValidations);
 
+    useEffect(() => {
+        setformSubmitted(false);
+        startOnCheckingLoadingFalse();
+    }, []);
 
-    const onGoogleSignIn = (credentialResponse: CredentialResponse) => {
-        startLoginWithGoogleSignIn(credentialResponse);
+    const onGoogleSignIn = (token:{ code: string; scope: string }) => {
+        startLoginWithGoogleSignIn(token);
     };
 
     const onSubmitForm = (e:FormEvent) => {
@@ -53,6 +76,8 @@ export const LoginPage = () => {
             px: 2,
         }}
         >
+        <ErrorMessage />
+
         <Box
             sx={{
             bgcolor: "background.paper",
@@ -115,15 +140,37 @@ export const LoginPage = () => {
                 color="primary"
                 fullWidth
                 sx={{ mt: 2 }}
+                disabled={ isLoading }
             >
                 Ingresar
             </Button>
-            <GoogleLogin
-                onSuccess={onGoogleSignIn}
-                onError={() => {
-                    console.log("Login Failed");
-                }}
-            />
+                <Button
+                    variant="outlined"
+                    color="primary"
+                    fullWidth
+                    disabled={ isLoading }
+                    startIcon={<Google />}
+                    sx={{
+                        textTransform: 'none',
+                        fontWeight: 'bold',
+                        borderColor: '#4285F4',
+                        color: '#4285F4',
+                        '&:hover': {
+                        backgroundColor: '#f5f5f5',
+                        borderColor: '#4285F4',
+                        },
+                    }}
+                    onClick={() => {
+                        startOnCheckingLoadingTrue(); 
+                        fallbackTimeoutRef.current = setTimeout(() => {
+                        console.warn("Google login timeout - posiblemente ventana cerrada.");
+                        startOnCheckingLoadingFalse();
+                    }, 4000);
+                        googleLogin();                
+                    }}
+                    >
+                    Iniciar sesión con Google
+                </Button>
             </form>
 
             <Typography variant="body2" mt={3} textAlign="center">

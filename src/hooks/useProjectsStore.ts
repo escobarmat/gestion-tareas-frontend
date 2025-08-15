@@ -1,70 +1,176 @@
-import { v4 as uuidv4 } from 'uuid';
 import type { Project, ProjectsState } from "../interfaces";
-import { onAddProject, onCancelEditing, onClearSelectedProjectTasks, onClearSelectedTask, onEditing, onLoadTasksByProjectId, onRemoveProject, onSetActiveProject, onSetEditing, onUpdateProject, useAppDispatch, useAppSelector } from '../store';
+import { clearErrorMessage, onAddProject, onCancelEditing, onClearSelectedProject, onClearSelectedProjectTasks, onClearSelectedTask, onEditing, onLoadProjectsFalse, onLoadProjectsTrue, onLoadprojectsUser, onLoadprojectsUserCollaborators, onLoadTasksByProjectId, onRemoveProject, onRemoveProjectCollaborator, onSavingProjectFalse, onSavingProjectTrue, onSetActiveProject, onSetEditing, onUpdateProject, onUpdateProjectCollaborator, removeCollaboratorProjectById, useAppDispatch, useAppSelector } from '../store';
+import { tasksApi } from '../api';
+import { setMessage, mapProjectResponseToProject } from '../helpers';
 
+interface ProjectResponse {
+    id: string;
+    name: string;
+    createdBy: {
+        _id: string;
+        username: string;
+    };
+    collaborators: {
+        _id: string;
+        username: string;
+    }[];
+}
 
 export const useProjectsStore = () => {
 
     const dispatch = useAppDispatch();
 
-    const { projects, selectedProject, isEditing } = useAppSelector((state): ProjectsState => state.projects);
-    const {  } = useAppSelector((state) => state.auth);
+    const { projects, collaboratorsProjects, selectedProject, isEditing, isSaving, isLoadingProjects } = useAppSelector((state): ProjectsState => state.projects);
+    const { user } = useAppSelector((state) => state.auth);
+    const { tasks } = useAppSelector((state) => state.task);
 
     const setActiveProject = ( project:Project ) => {
-        dispatch( onSetActiveProject( project ) );        
+        dispatch( onSetActiveProject( project ) );
+        localStorage.setItem('ultimo_proyecto', JSON.stringify(project));
         dispatch( onClearSelectedTask() );
-        dispatch( onLoadTasksByProjectId(project.id) );
+        if(tasks.length !== 0){
+            dispatch( onLoadTasksByProjectId(project.id) );
+        }
     }
 
-    const startSavingProject = async(project: Project ) => {
+    const startLoadProjectUser = async () => {
+        if (!user?.username) return;
+        dispatch(onLoadProjectsTrue());
+        const rawProject = localStorage.getItem('ultimo_proyecto');
+        const lastProject = rawProject ? JSON.parse(rawProject) : null;
+
         try {
-            if( project.id ) {
-                // Actualizando
-                // await calendarApi.put(`/Projects/${calendarProject.id}`, calendarProject);                       
-                dispatch( onUpdateProject( project ) );
-                return;
+            const { data } = await tasksApi.get(`/project/?username=${user.username}`);
+
+            const { ok, collaboratorsProjects, createdProjects } = data;
+
+            if(!ok){
+                setMessage('Error al cargar proyectos', 10000, dispatch);   
             }
-            //Creando
-            // const { data } = await calendarApi.post('/Projects', calendarProject);
-            const newProyect = { ...project,
-                id: uuidv4(),
-            }
-            dispatch( onSetActiveProject( newProyect ) );
-            dispatch( onAddProject( newProyect ) );
             
-        } catch (error) {
-            console.log(error);
-            // Swal.fire('Error al guardar', error.response.data.msg, 'error');            
+            if( !createdProjects && !collaboratorsProjects) {
+                console.log('No hay proyectos creados por este usuario ni colaboraciones en otros proyectos.');
+                dispatch(onLoadprojectsUser([]));
+                dispatch(onLoadprojectsUserCollaborators([]));
+                dispatch(onLoadProjectsFalse());
+                setMessage({msg:'No tiene Proyectos creados', type:'info'}, 5000, dispatch);
+                return;
+            }else{
+                const projectsUser = createdProjects.map(mapProjectResponseToProject);
+                const projectsUserCollaborator = collaboratorsProjects.map(mapProjectResponseToProject);
+
+                const allProjects = [...projectsUser, ...projectsUserCollaborator];
+                allProjects.find((project) => project.id === lastProject?.id)
+                    ? setActiveProject(allProjects.find((project) => project.id === lastProject?.id)!)
+                    : setActiveProject(allProjects[0]);
+                
+
+                dispatch(onLoadprojectsUser(projectsUser));
+                dispatch(onLoadprojectsUserCollaborators(projectsUserCollaborator));
+                dispatch(onLoadProjectsFalse());
+            }
+
+
+        }catch (error) {
+            console.error('Error al cargar proyectos:', error);
+            dispatch(onLoadProjectsFalse());
+            setTimeout(() => {
+                dispatch(clearErrorMessage());
+            }, 10000);
         }
 
+
+    };
+
+
+    const startSavingProject = async(projectValue: Project ) => {
+        dispatch(onSavingProjectTrue())
+        try {
+            if(user?.username !== projectValue.createdBy ){
+                dispatch(onUpdateProjectCollaborator(projectValue));
+                dispatch(onRemoveProjectCollaborator(projectValue.id));
+                dispatch(onClearSelectedProject());
+            }
+            if( projectValue?.id ) {
+                // Actualizando
+                const { data } = await tasksApi.put(`/project/${projectValue.id}`, projectValue);
+                const { projectUpdated }: { projectUpdated: ProjectResponse } = data;
+                const updatedProject = {
+                    id: projectUpdated.id,
+                    name: projectUpdated.name,
+                    createdBy: projectUpdated.createdBy.username,
+                    collaborators: projectUpdated.collaborators.map((collaborator) => ({
+                        username: collaborator.username
+                    })),
+                };
+
+                if(!data.ok) return;
+                setMessage({msg:data.msg, type:'success'}, 5000, dispatch);
+                dispatch( onUpdateProject( updatedProject ) );
+                dispatch(onSavingProjectFalse());
+                return;
+            }
+            //Creando 
+            const { data } = await tasksApi.post('/project/new', projectValue);
+            console.log(data);
+
+            const { project }: { project: ProjectResponse } = data;
+            console.log(project);
+            const newCreatedProject = {
+                id: project.id,
+                name: project.name,
+                createdBy: project.createdBy.username,
+                collaborators: project.collaborators.map((collaborator) => ({
+                    username: collaborator.username
+                })),
+            };                        
+            dispatch( onSetActiveProject( newCreatedProject ) );
+            localStorage.setItem('ultimo_proyecto', JSON.stringify(newCreatedProject));
+            dispatch( onAddProject( newCreatedProject ) );
+            dispatch(onSavingProjectFalse());
+            setMessage({msg:'Proyecto creado correctamente', type:'success'}, 5000, dispatch);
+
+        } catch (error:unknown) {
+            console.log(error);
+            if((error as any).response?.data?.ok === false){
+                setMessage((error as any).response.data.msg, 5000, dispatch);
+            }
+            dispatch(onSavingProjectFalse());
+        }
     }
 
     const startDeletingProject = async(id: string) => {
         try {
-            // await calendarApi.delete(`/Projects/${activeProject.id}`);            
+            const { data } = await tasksApi.delete(`/project/${id}`
+            );
+            if(!data.ok) return;
+            setMessage({msg:data.msg, type:'success'}, 5000, dispatch);
             dispatch(onRemoveProject(id));
-            // dispatch(onClearSelectedProject());
             dispatch(onClearSelectedProjectTasks())
 
         } catch (error) {
             console.log(error);
-            // Swal.fire('Error al eliminar', error.response.data.msg, 'error');
+            if((error as any).response?.data?.ok === false){
+                setMessage((error as any).response.data.msg, 5000, dispatch);
+            }
             return;
             
         }    
     }
 
-    const startLoadingProjects = async() => {
+    const startExitProject = async (projectId: string) => {
         try {
-            // const { data } = await calendarApi.get('/Projects');
-            // dispatch( onLoadProjects(Projects) );           
-            
+            const { data } = await tasksApi.delete(`/project/${projectId}/collaborator`);
+            if (data.ok) {
+                dispatch(removeCollaboratorProjectById(projectId))
+                dispatch(onClearSelectedProject());
+                setMessage({ msg: data.msg, type: 'success' }, 5000, dispatch);
+            }
         } catch (error) {
-            console.log('Error al cargar Projectos', error);
-            console.log(error);
-                        
+            console.error(error);
+            setMessage('No se pudo salir del proyecto', 5000, dispatch);
         }
-    }
+    };
     
     const toggleEditing = () => {
         dispatch( onSetEditing() );
@@ -82,17 +188,21 @@ export const useProjectsStore = () => {
     return{
         //*Propiedades
         projects,
+        collaboratorsProjects,
         isEditing,
         selectedProject,
+        isSaving,
         hasProjectSelected: !!selectedProject,
+        isLoadingProjects,
 
         //* Métodos
         toggleEditing,
         startDeletingProject,
         setActiveProject,
         startSavingProject,
-        startLoadingProjects,
         startOnEditing,
         startCancelEditing,
+        startLoadProjectUser,
+        startExitProject,
     }
 }

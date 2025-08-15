@@ -1,8 +1,14 @@
 import { Add } from '@mui/icons-material';
-import { ListItem, IconButton, Input, Button, Grid, Typography, FormHelperText } from '@mui/material';
+import { ListItem, Input, Button, Grid, Typography, FormHelperText } from '@mui/material';
 import { useRef, useState, type FormEvent } from 'react';
 import { useAuthStore, useClickOutside, useForm, useProjectsStore, useUiStore } from '../../hooks';
 import type { Project } from '../../interfaces';
+import { SearchCollaboratingUsers } from './SearchCollaboratingUsers';
+
+interface FormState {
+    projectName: string;
+    formCollaborators: string[];
+}
 
 export const NewProjectItem = () => {
 
@@ -11,8 +17,9 @@ export const NewProjectItem = () => {
     };
     
     const [showInput, setShowInput] = useState(false);
-    const {projectName, onInputChange, projectNameValid, isFormValid, formSubmitted, setformSubmitted, onResetForm } = useForm({
-        projectName: ''
+    const {projectName, onInputChange, projectNameValid, isFormValid, formSubmitted, setformSubmitted, onResetForm, formCollaborators, setCustomValue } = useForm<FormState>({
+        projectName: '',
+        formCollaborators: [],
     }, formValidations);
 
     const { startSavingProject, isEditing, startOnEditing, startCancelEditing } = useProjectsStore();
@@ -37,7 +44,7 @@ export const NewProjectItem = () => {
         
         startToggleSideBar();
         startCancelEditing();
-        startSavingProject({ name: projectName, createdBy: user?.username } as Project);
+        startSavingProject({ name: projectName, createdBy: user?.username, collaboratingProyectUsernames: formCollaborators } as Project);
         setShowInput(false);
         onResetForm();
         setformSubmitted(false)
@@ -55,15 +62,23 @@ export const NewProjectItem = () => {
     }
 
     return (
-        <ListItem disablePadding sx={{ px: 2, py: 1 }}>
+        <ListItem disablePadding sx={{ px: 2, pb:1 }}>
         {showInput ? (
             <form 
                 ref={formRef}
             onSubmit={onCreateProject} style={{ width: '100%' }}>
-                <Grid container alignItems="center" spacing={1}>
-                    <Grid  size={{}}>
+                <Grid
+                container alignItems="center" spacing={1}>
+                    <Grid  
+                        sx={{
+                            width:'100%',
+                            mt:2,
+                        }}
+                        size={{}}>
                         <Input
-                            fullWidth
+                            sx={{
+                                width:'100%'
+                            }}
                             placeholder="Nuevo proyecto"
                             name="projectName"
                             value={projectName}
@@ -75,31 +90,57 @@ export const NewProjectItem = () => {
                             error
                         >{ (!!projectNameValid && formSubmitted) ? projectNameValid : '' }</FormHelperText>
                     </Grid>
-                <Grid >
-                <Button type="submit" size="small" variant="contained">
-                    Crear
-                </Button>
-                <Button
-                    sx={{ 
-                        ml: 1,
-                        backgroundColor: 'error.main', 
+                <SearchCollaboratingUsers
+                    collaboratorsUsers={ formCollaborators }
+                    onCollaboratorsChange={updatedList => setCustomValue('formCollaborators', updatedList)}
+                />
+                <Grid 
+                    sx={{
+                        width:'100%',
+                        display:'flex',
+                        justifyContent:'space-around'
                     }}
-                    type="button" size="small" variant="contained" onClick={onCancelNewProyect}>
-                    Cancelar
-                </Button>
+                >
+                    <Button type="submit" size="small" variant="contained">
+                        Crear
+                    </Button>
+                    <Button
+                        sx={{ 
+                            ml: 1,
+                            backgroundColor: 'error.main', 
+                        }}
+                        type="button" size="small" variant="contained" onClick={onCancelNewProyect}>
+                        Cancelar
+                    </Button>
                 </Grid>
             </Grid>
             </form>
         ) : (
-            <Grid container alignItems="center" justifyContent="center" sx={{ width: '100%' }}>
-                <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                    Nuevo proyecto
-                </Typography>
-                <IconButton
+            <Grid container alignItems="center" justifyContent="center" sx={{ width: '100%', mb:1 }}>
+                <Button
+                    onClick={onNewProyect}
                     disabled={isEditing}
-                    onClick={onNewProyect} sx={{ color: 'text.secondary' }}>
-                <Add />
-                </IconButton>
+                    endIcon={<Add />}
+                    sx={{
+                        opacity: isEditing ? 0.5 : 1,
+                        pointerEvents: isEditing ? 'none' : 'auto',
+                        cursor: isEditing ? 'not-allowed' : 'pointer',
+                        transition: 'opacity 0.3s ease',
+                    }}
+                    >
+                    <Typography
+                        variant="h6"
+                        sx={{
+                        color: 'primary.main',
+                        fontWeight: 'bold',
+                        mt: { sm: 3 },
+                        }}
+                    >
+                        Nuevo Proyecto
+                    </Typography>
+                </Button>
+
+
             </Grid>
         )}
         </ListItem>

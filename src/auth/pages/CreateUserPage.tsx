@@ -11,6 +11,7 @@ import {
 import { useAuthStore, useForm } from "../../hooks";
 import { useState, type FormEvent } from "react";
 import { Navigate, useLocation } from "react-router-dom";
+import { ErrorMessage } from "../../dashboard";
 
 export const CreateUserPage = () => {
     
@@ -21,9 +22,11 @@ export const CreateUserPage = () => {
         return <Navigate to="/auth/login" />;
     }
 
+    const [isSending, setIsSending] = useState(false);
+
+
     
-    const { startCreateUserForGoogleSignIn, startVerificationUserNameValid, startLoginWithGoogle } = useAuthStore();
-    console.log(userCreating);
+    const { startCreateUserForGoogleSignIn, startVerificationUserNameValid } = useAuthStore();
     
 
     const formValidations = {
@@ -34,28 +37,39 @@ export const CreateUserPage = () => {
 
     const {username, onInputChange, isFormValid, usernameValid, formSubmitted, setformSubmitted} = useForm({
         username:'',
-    }, formValidations)
+    }, formValidations);
+
 
     const onSubmitForm = async (e:FormEvent) => {
         e.preventDefault();
         setformSubmitted(true);
-        if(!isFormValid) return;
-
-        const isUsernameAlreadyExists = await startVerificationUserNameValid(username);
-        console.log(isUsernameAlreadyExists);
-        
-        if(isUsernameAlreadyExists){
-            setUsernameAlreadyExists('El Usuario ya existe, ingrese otro')
-        }else{
-            const user = {
-                ...userCreating,
-                username: username,
+        setIsSending(true)
+        if(!isFormValid){ 
+            setIsSending(false);
+            return
+        };
+        try {
+            const isUsernameAlreadyExists = await startVerificationUserNameValid(username);
+            
+            if(isUsernameAlreadyExists){
+                setIsSending(false);
+                return setUsernameAlreadyExists('El Usuario ya existe, ingrese otro');
+            }else{
+                const user = {
+                    ...userCreating,
+                    username: username,
+                }
+                startCreateUserForGoogleSignIn(user);
+                setIsSending(false);
+                setformSubmitted(false);
             }
-            startCreateUserForGoogleSignIn(user)
-            startLoginWithGoogle(user);
+            
+        } catch (error) {
+            console.log(error);
+            setUsernameAlreadyExists('Error al crear usuario, intente más tarde');            
+            setIsSending(false);
             setformSubmitted(false);
         }
-
     }
 
     return (
@@ -68,6 +82,7 @@ export const CreateUserPage = () => {
             px: 2,
         }}
         >
+        <ErrorMessage />
         <Box
             sx={{
             bgcolor: "background.paper",
@@ -110,6 +125,7 @@ export const CreateUserPage = () => {
                 color="primary"
                 fullWidth
                 sx={{ mt: 2 }}
+                disabled={isSending}
             >
                 Crear Usuario
             </Button>

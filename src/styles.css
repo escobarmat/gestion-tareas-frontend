@@ -1,3 +1,6 @@
 body{
     padding-top: 6rem;
 }
+.swal2-container {
+    z-index: 9999 !important;
+}

@@ -1,18 +1,16 @@
 import { useEffect } from 'react';
 import { Button, Dialog, DialogContent, FormControl, FormHelperText, Input, InputLabel, Typography } from '@mui/material';
 import Grid from '@mui/material/Grid';
-import { useAppSelector } from "../../store";
 import { SaveOutlined } from "@mui/icons-material";
-import { useForm, useTasksStore, useUiStore } from '../../hooks';
-import { v4 as uuidv4 } from 'uuid';
+import { useAuthStore, useForm, useProjectsStore, useTasksStore, useUiStore } from '../../hooks';
 import type { Task } from '../../interfaces';
 
 interface TaskForm {
     name: string;
-    comments: { id: string; text: string }[];
+    comments: { text: string }[];
     formValidations?: {
         name: [(value: string) => boolean, string];
-        comments: [(value: string) => boolean, string];
+        comments: [(value: { text: string, createdBy: string }[]) => boolean, string];
     };
 }
 
@@ -20,20 +18,20 @@ interface TaskForm {
 
 export const TaskModal = () => {
 
-    const {user} = useAppSelector(state=> state.auth);
-    const { isTaskModalOpen } = useUiStore();
+    const {user} = useAuthStore();
+    const { isTaskModalOpen, isSaving, startIsSavingTrue, startIsSavingFalse } = useUiStore();
     const {startSavingTask, selectedTask, onClosingTaskModal} = useTasksStore();
 
     const isEditing = !!selectedTask;
     
-    const {selectedProject} = useAppSelector(state => state.projects);
+    const {selectedProject} = useProjectsStore();
     
     const formValidations = {
         name: [ (value: string) => value.length >= 1, 'El nombre es obligatorio.'] as [(value: string) => boolean, string],
         comments: [
-            (value: { id: string; text: string }[]) => value.every(c => c.text.length >= 6),
+            (value: { text: string }[]) => value.every(c => c.text.length >= 6),
             'Cada comentario debe tener al menos 6 caracteres.'
-        ] as [(value: { id: string; text: string }[]) => boolean, string],
+        ] as [(value: { text: string}[]) => boolean, string],
     };
     
     
@@ -41,7 +39,7 @@ export const TaskModal = () => {
         name, comments, onInputChange, onAddComment, onRemoveComment, onResetForm, nameValid, isFormValid, commentErrors, validateComments, formSubmitted, setformSubmitted
     } = useForm<TaskForm>(  {
         name: selectedTask?.name || '', // Si hay una tarea seleccionada, usar su nombre
-        comments: selectedTask?.comments ? [...selectedTask.comments] : [],
+        comments: [],
     }, formValidations);
     
     useEffect(() => {
@@ -53,7 +51,7 @@ export const TaskModal = () => {
         } else {
             onResetForm({
                 name: '',
-                comments: [{ id: uuidv4(), text: '' }],
+                comments: [{ text: '' }],
             });
         }
     }, [selectedTask]);
@@ -73,17 +71,25 @@ export const TaskModal = () => {
     }
     const onSubmitTask = (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
+        startIsSavingTrue()
         setformSubmitted(true);
         const areCommentsValid = validateComments(comments);
-
-        if (!isFormValid || !areCommentsValid) return;
-
-        if( !isFormValid ) return;
+        if (!isFormValid || !areCommentsValid){
+            startIsSavingFalse();
+            return
+        }
+        const newComments = comments.map(c =>{
+            return {
+                text:c.text,
+                createdBy: user?.username,
+            }
+        })
+        
         const taskFormState: Task = {
             id: isEditing ? selectedTask!.id : '',
             name,
-            comments,
-            createdBy: user?.username || 'Invitado',
+            comments:(selectedTask?.comments)?[...selectedTask.comments,...newComments] : newComments , 
+            createdBy: (selectedTask?.createdBy)? selectedTask.createdBy : user?.username || 'Invitado',
             projectId: selectedProject?.id || '', // Asegúrate de que el proyecto esté definido
             status: isEditing ? selectedTask!.status : 'no-seleccion',
         };
@@ -92,6 +98,7 @@ export const TaskModal = () => {
         onResetForm(); // Reiniciar el formulario después de guardar
         onCloseModal(); // Cerrar el modal después de guardar
         setformSubmitted(false);
+        startIsSavingFalse();
     };
 
     
@@ -143,7 +150,7 @@ export const TaskModal = () => {
                             >{ (!!nameValid && formSubmitted) ? nameValid : '' }</FormHelperText>
                         </FormControl>
                         {comments.map((comment, index) => (
-                        <FormControl fullWidth key={comment.id} sx={{ mb: 2, mt: 2 }}>
+                        <FormControl fullWidth key={index} sx={{ mb: 2, mt: 2 }}>
                             <InputLabel>Comentario #{index + 1}</InputLabel>
                                 <Input
                                     name={`comments.${index}.text`}
@@ -162,7 +169,7 @@ export const TaskModal = () => {
                         </FormControl>
                         ))}
                         <Button variant="outlined" onClick={()=>{
-                            onAddComment();
+                            onAddComment(user?.username);
                             setformSubmitted(false);
                             }} sx={{ mb: 2 }}>
                             Agregar comentario
@@ -182,8 +189,9 @@ export const TaskModal = () => {
                                 color="primary"
                                 type="submit"
                                 startIcon={<SaveOutlined />}
+                                disabled={ isSaving }
                                 >
-                                Guardar
+                                {isSaving ? 'Guardando...' : 'Guardar'}
                             </Button>
                         </Grid>
                     </form>

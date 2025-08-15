@@ -4,6 +4,7 @@ import type { UiState } from '../../interfaces/interfaces';
 const initialState:UiState = {
         isTaskModalOpen: false,
         sideBarShow: false,
+        isSaving: false,
 }
 
 export const uiSlice = createSlice({
@@ -18,10 +19,15 @@ export const uiSlice = createSlice({
         },
         toggleSideBarShow: (state) =>{
             state.sideBarShow = !state.sideBarShow;
-            
+        },
+        onIsSavingTrue: (state) =>{
+            state.isSaving = true;
+        },
+        onIsSavingFalse: (state) =>{
+            state.isSaving = false;
         },
     }
 });
 
 // Action creators are generated for each case reducer function
-export const { onOpenTaskModal, onCloseTaskModal, toggleSideBarShow,  } = uiSlice.actions;
+export const { onOpenTaskModal, onCloseTaskModal, toggleSideBarShow, onIsSavingTrue, onIsSavingFalse  } = uiSlice.actions;

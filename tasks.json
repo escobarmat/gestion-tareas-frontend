@@ -1,0 +1,54 @@
+[
+    {
+        "id": "1",
+        "name": "Reclamar el mundo",
+        "status": "in-progress",
+        "createdBy": "matias123",
+        "projectId": "1",
+        "comments": [
+        { "id": "c1", "text": "Revisar estrategia global" },
+        { "id": "c2", "text": "Definir roadmap" }
+        ]
+    },
+    {
+        "id": "2",
+        "name": "Pagar cuentas",
+        "status": "no-seleccion",
+        "createdBy": "matias123",
+        "projectId": "1",
+        "comments": [
+        { "id": "c3", "text": "Factura de energía pendiente" },
+        { "id": "c4", "text": "Confirmar monto con finanzas" }
+        ]
+    },
+    {
+        "id": "3",
+        "name": "Enviar informe",
+        "status": "done",
+        "createdBy": "matias123",
+        "projectId": "1",
+        "comments": [
+        { "id": "c5", "text": "Enviado el 01/07" },
+        { "id": "c6", "text": "Recibido feedback" }
+        ]
+    },
+    {
+        "id": "4",
+        "name": "Revisar código",
+        "status": "review",
+        "createdBy": "Laura",
+        "projectId": "3",
+        "comments": [
+        { "id": "c7", "text": "Faltan tests unitarios" },
+        { "id": "c8", "text": "Optimizar función X" }
+        ]
+    },
+    {
+        "id": "5",
+        "name": "Sin categoría",
+        "status": "no-seleccion",
+        "createdBy": "Carlos",
+        "projectId": "2",
+        "comments": []
+    }
+]

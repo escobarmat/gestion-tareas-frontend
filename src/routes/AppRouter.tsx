@@ -3,11 +3,18 @@ import { CreateUserPage, LoginPage, RegisterPage } from "../auth/"
 import { DashboardPage } from "../dashboard"
 import { PublicRoute } from "./PublicRoute"
 import { PrivateRoute } from "./PrivateRoute"
+import { useEffect } from "react"
+import { useAuthStore } from "../hooks"
 
 
 
 export const AppRouter = () => {
 
+    const { checkAuthToken } = useAuthStore()
+
+    useEffect(() => {
+        checkAuthToken();
+    }, []);
 
     return (
         

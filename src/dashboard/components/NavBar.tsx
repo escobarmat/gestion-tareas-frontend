@@ -1,7 +1,7 @@
 import { AppBar, Grid, IconButton, Toolbar, Typography } from "@mui/material"
 import { LogoutOutlined, MenuOutlined } from "@mui/icons-material"
 import { useAuthStore, useUiStore } from "../../hooks"
-export const NavBar = ({drawerWidth=220}) => {
+export const NavBar = ({drawerWidth=240}) => {
 
     const { startToggleSideBar } = useUiStore();
     

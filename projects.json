@@ -1,0 +1,44 @@
+[
+    {
+        "id": "1",
+        "name": "Proyecto de ejemplo",
+        "createdBy": "matias345",
+        "collaboratingProyectUsernames": ["diegom", "luortega", "sebasr"]
+    },
+    {
+        "id": "2",
+        "name": "Proyecto de ejemplo 2",
+        "createdBy": "diegom",
+        "collaboratingProyectUsernames": ["fedecast", "matias123"]
+    },
+    {
+        "id": "3",
+        "name": "Proyecto de ejemplo 3",
+        "createdBy": "luortega",
+        "collaboratingProyectUsernames": ["aguslopez", "martinfz"]
+    },
+    {
+        "id": "4",
+        "name": "Proyecto de ejemplo 4",
+        "createdBy": "martinfz",
+        "collaboratingProyectUsernames": ["matias345", "luortega", "aguslopez"]
+    },
+    {
+        "id": "5",
+        "name": "Sprint planificación",
+        "createdBy": "fedecast",
+        "collaboratingProyectUsernames": ["sebasr", "matias123"]
+    },
+    {
+        "id": "6",
+        "name": "Dashboard UI",
+        "createdBy": "aguslopez",
+        "collaboratingProyectUsernames": ["diegom", "martinfz"]
+    },
+    {
+        "id": "7",
+        "name": "Tool de tareas colaborativas",
+        "createdBy": "sebasr",
+        "collaboratingProyectUsernames": ["luortega", "matias345"]
+    }
+]

@@ -5,7 +5,6 @@ import { Box, Grid, List, Typography } from '@mui/material';
 import type { Task } from '../../interfaces';
 import { DraggableTask } from './DraggableTask';
 import { getStatusLabel } from '../../helpers';
-import { useAppDispatch, onClearSelectedTask } from '../../store';
 import { useProjectsStore, useUiStore } from '../../hooks';
 
 interface Props {
@@ -18,12 +17,10 @@ export const DroppableList: FC<Props> = ({
     status, tasks, onDrop
     }) => {
 
-        const dispatch = useAppDispatch();
         const { selectedProject, isEditing } = useProjectsStore();
         const { startOpenTaskModal } = useUiStore();
 
         const onOpenModal = () =>{
-            dispatch(onClearSelectedTask());
             startOpenTaskModal();
         }
         const [{ isOver }, dropRef] = useDrop({

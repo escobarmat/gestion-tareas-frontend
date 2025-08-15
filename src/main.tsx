@@ -25,5 +25,5 @@ createRoot(document.getElementById('root')!).render(
         </AppTheme>
       </Provider>
     </GoogleOAuthProvider>
-  </StrictMode>,
+  </StrictMode>
 )

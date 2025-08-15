@@ -1,20 +1,16 @@
-
-import { jwtDecode } from "jwt-decode";
-import { clearErrorMessage, onChecking, onLogin, onLogout, useAppDispatch, useAppSelector } from "../store";
-import type { CredentialResponse } from "@react-oauth/google";
+import { clearErrorMessage, onChecking, onLogin, onCheckingLoadingTrue, onLogout, useAppDispatch, useAppSelector, onCheckingLoadingFalse, onClearProjects, onClearTasks } from "../store";
 import { tasksApi } from "../api";
 import type { User } from '../interfaces/interfaces';
 import { useNavigate } from "react-router-dom";
-import Swal from 'sweetalert2'
+import Swal from 'sweetalert2';
+import { setMessage } from "../helpers";
 
-
-interface GoogleUserPayload {
-    email: string;
+interface RegisterPayload {
     name: string;
-    picture: string;
-    sub: string;
+    username: string;
+    email: string;
+    password: string;
 }
-
 
 
 export const useAuthStore = () => {
@@ -22,101 +18,124 @@ export const useAuthStore = () => {
     const { 
         status,
         user,
-        errorMessage, 
+        errorMessage,
+        isLoading,
+        type, 
     } = useAppSelector((state) => state.auth );
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
+    
+    const startOnCheckingLoadingTrue = () =>{
+        dispatch(onCheckingLoadingTrue())
+    }
 
+    const startOnCheckingLoadingFalse = () =>{
+        dispatch(onCheckingLoadingFalse())
+    }
+
+    
     const startLoginWithEmailAndPassword = async({ email, password }: { email: string, password: string }) => {
         
         dispatch( onChecking() );
         try {
-            const { data } = await tasksApi.get('/data.json');
-            const userMatched = data.find((user:User) =>{
-                return (user.email === email) && (user.password === password);
-            })
-            console.log(userMatched);
+            const  {data}  = await tasksApi.post('/auth', {
+                "email":email,
+                "password":password,
+            });
             
-            if(!userMatched){
-                Swal.fire('Error', 'Credenciales Incorrectas', 'error');
-                return dispatch(onLogout('Credenciales Incorrectas'));
-            }
-            dispatch( onLogin(userMatched) );
+            localStorage.setItem('token', data.token);
+            localStorage.setItem('token-init-date', new Date().getTime().toString());
+            dispatch( onLogin({ 
+                name: data.name, 
+                id: data.uid, 
+                username: data.username, 
+                role: data.role, 
+                isGoogleAuthenticated: data.isGoogleAuthenticated 
+            }) );
+
+        } catch (error) {
+            dispatch( onLogout('Credenciales incorrectas'));
             setTimeout(() => {
                 dispatch( clearErrorMessage() );
-            }, 10);   
-            
-            // localStorage.setItem('token', data.token);
-            // localStorage.setItem('token-init-date', new Date().getTime() );
-            
-        } catch (error) {            
-            dispatch( onLogout('Credenciales incorrectas')); 
-            setTimeout(() => {
-                dispatch( clearErrorMessage() );
-            }, 10);       
+            }, 10000);       
         }
         
     }
 
-    const startVerificationUserNameValid = async(username:string) => {
-
+    const startVerificationUserNameValid = async (username: string): Promise<boolean> => {
         try {
-            const {data} = await tasksApi.get('/data.json');
-            const matchedUsername =  data.find((user:User) => {
-                return user.username === username;
-            })
-            if(matchedUsername){
+            const { data } = await tasksApi.post('/auth/is-valid-username', { username });
+            return !data.ok; // si ok === true → username disponible → false
+        } catch (error: any) {
+            const status = error?.response?.status;
+
+            if (status === 409) {
+                // username ya existe
                 return true;
-            }else{
-                return false
             }
-            
-        } catch (error) {
-            dispatch(onLogout('Error al crear usuario'));
-            console.log(error);
-            
+
+            setMessage('Error al verificar el username', 5000, dispatch);
+            console.error("Error inesperado:", error);
+            return true; // por seguridad, asumimos que no es válido
         }
+    };
 
-    }
 
-    const startCreateUserForGoogleSignIn = (user:User) => {
-        console.log(user);
+    const startCreateUserForGoogleSignIn = async(user:User) => {
+        try {
+            const { data } = await tasksApi.post('/auth/google/create-username', user);
+
+            if(data.ok){
+                dispatch(onLogin({
+                    id: data.uid,
+                    name: data.name,
+                    email: data.email,
+                    username: data.username,
+                    role: data.role,
+                    isGoogleAuthenticated: true,
+                }));
+            }else{
+                setMessage(data.msg || 'El usuario ya existe', 10000, dispatch);
+            }
+
+        } catch (error) {
+            console.log(error);
+            dispatch(onLogout('Error al crear usuario, el usuario ya existe'));
+            setTimeout(() => {
+                dispatch(clearErrorMessage());
+            }, 10000);
+            return;            
+        }
         
     }
     
-    const startLoginWithGoogle = (user:User) => {
-        dispatch(onLogin(user));
-    }
-
-    const startCreateUserWithGoogle = (name: string, email:string) => {
-
-        const user = {
-            name,
-            email,
-            role: 'user',
-        }
-        
-        navigate('/auth/register/createuser',{ state: user});
-    }
-
-    const startLoginWithGoogleSignIn = async( credentialResponse:CredentialResponse ) => {
+    const startLoginWithGoogleSignIn = async( token:{ code: string; scope: string }) => {
+        const codeToken = token.code; 
         dispatch( onChecking() );
-        if (credentialResponse.credential) {
-            const decoded = jwtDecode<GoogleUserPayload>(credentialResponse.credential);
-            const { name, email } = decoded;
-            console.log(decoded);
-
+        
+        if (codeToken) {
+            
             try {
-                const  {data}  = await tasksApi.get('/data.json');
-                const userMatched = data.find((user:User) => user.email === email);
-                if(!userMatched){
-                    startCreateUserWithGoogle(name, email);
+                const { data } = await tasksApi.post('/auth/google', { code: codeToken });
+
+                const {ok, email, name } = data;
+                
+                if (ok) {
+                    const user = {
+                        id: data.uid,
+                        name,
+                        email,
+                        username: data.username,
+                        role: data.role,
+                        isGoogleAuthenticated: true,
+                    }
+                    dispatch(onLogin(user));
+                    localStorage.setItem('token', data.token);
+                    localStorage.setItem('token-init-date', new Date().getTime().toString());
+                }  
+                if(!ok){
+                    navigate('/auth/register/create-user', {state: { email, name }});
                 }
-                    
-                if( !userMatched.username){
-                    navigate('/auth/register/createuser', {state: userMatched});
-                }
-                dispatch(onLogin(userMatched));
                 
             } catch (error) {
                 dispatch(onLogout('Error al autenticar'));
@@ -124,92 +143,120 @@ export const useAuthStore = () => {
             } 
         } else {
             console.error("No se recibió token válido.");
-        }
-
-        
-        // try {
-        //     // const { data } = await calendarApi.post('/auth', { email, password });
-        //     dispatch( onLogin({ name:'', uid: '' }) );
-            
-        //     // localStorage.setItem('token', data.token);
-        //     // localStorage.setItem('token-init-date', new Date().getTime() );
-        //     // dispatch( onLogin({ name: data.name, uid: data.uid }) );
-            
-        // } catch (error) {            
-        //     dispatch( onLogout('Credenciales incorrectas')); 
-        //     setTimeout(() => {
-        //         dispatch( clearErrorMessage() );
-        //     }, 10);       
-        // }
-        
-    }
-
-    const startRegister = async({ name, username, email, password }: { name: string, username: string, email: string, password: string }) => {
-        console.log('startRegister', { name, username, email, password });        
-        dispatch( onChecking() );
-
-        try {
-            const { data } = await tasksApi.get('/data.json');
-            
-            const userMatched = data.find((user:User)=>{
-                return (user.email === email);
-            })
-            if(userMatched){
-                dispatch(onLogout('Usuario ya registrado'));
-                setTimeout(() => {
-                    dispatch( clearErrorMessage() );
-                }, 10);
-                return Swal.fire('Error', 'El usuario ya esta registrado', 'error');
-            }else{
-                const user = { 
-                    name, 
-                    username, 
-                    email,
-                    role: 'user' 
-                }
-                dispatch( onLogin(user) );
-            }
-
-            // localStorage.setItem('token', data.token);
-            // localStorage.setItem('token-init-date', new Date().getTime() );
-            
-        } catch (error) {
-            // const errorMessage = error.response.data?.msg || 'Error al crear el usuario';
-            dispatch( onLogout(errorMessage));
-            setTimeout(() => {
-                dispatch( clearErrorMessage() );
-            }, 10);
-            
         }        
     }
+
+    const startRegister = async (
+    { name, username, email, password }: RegisterPayload ) => {
+
+        dispatch(onChecking());
+
+        try {
+            const res = await tasksApi.post('/auth/new', {
+            name,
+            username,
+            email,
+            password,
+            });
+            
+            const { data } = res;
+            
+            if (!data.ok) {
+                console.log(data.ok);
+                setMessage(data.msg || 'Error al crear el usuario', 10000, dispatch);
+                return;
+            }
+
+            dispatch(
+                onLogin({
+                    id: data.uid,
+                    name: data.name,
+                    username: data.username,
+                    email: data.email,
+                    role: data.role,
+                    isGoogleAuthenticated: data.isGoogleAuthenticated,
+                })
+            );
+
+            localStorage.setItem('token', data.token);
+            localStorage.setItem('token-init-date', new Date().getTime().toString());
+            Swal.fire('Usuario creado', 'El usuario ha sido creado correctamente', 'success');
+            setTimeout(() => {
+                dispatch(clearErrorMessage());
+            }, 10000);
+        } catch (error: any) {
+            if(!error.response.data.ok){
+                const message = error.response.data.msg || 'Error al registrar el usuario';
+                setMessage(message, 10000, dispatch);
+                return;
+            }
+        }
+    };
+
 
     const checkAuthToken = async() => {
         // const token = localStorage.getItem('token');
         // if (!token) return dispatch( onLogout() );
 
         try {
-            // const { data } = await calendarApi.get('/auth/renew');
-            // localStorage.setItem('token', data.token);
-            // localStorage.setItem('token-init-date', new Date().getTime() );
-            // dispatch( onLogin({ name: data.name, uid: data.uid }) );
+            const { data } = await tasksApi.get('/auth/renew');
+
+            if (!data.ok) {
+                dispatch(onClearProjects());
+                dispatch(onClearTasks());
+                return dispatch( onLogout('Su sesión ha expirado') );
+            }
+            localStorage.setItem('token', data.token);
+            localStorage.setItem('token-init-date', new Date().getTime().toString() );
+
+            dispatch( onLogin({ 
+                id: data.uid,
+                name: data.name,
+                username: data.username,
+                email: data.email,
+                role: data.role,
+                isGoogleAuthenticated: data.isGoogleAuthenticated,
+            }));
             
         } catch (error) {
-            localStorage.clear();
-            // dispatch( onLogout() );
+            localStorage.setItem('token', '');
+            dispatch(onClearProjects());
+            dispatch(onClearTasks());
+            dispatch( onLogout('') );
         }
     }
 
     const startLogout = () => {
         localStorage.clear();
-        dispatch( onLogout('') );
+        dispatch(onClearProjects());
+        dispatch(onClearTasks());
+        dispatch(onLogout(''));
+
     }
+
+    const startSearchUserUsername = async(value:string) => {
+        try {
+            const { data } = await tasksApi.get(`/auth/search-users?searchTerm=${value}`);
+            const users: User[] = data.users;
+            return users;            
+        } catch (error:unknown) {
+            if((error as any).response?.status === 500 || (error as any).response?.status === 404){
+                setMessage('Error al buscar usuarios', 5000, dispatch);
+                return [];
+            }
+            return [];
+        }
+    }
+
+
 
     return{
         //* Propiedades
         status,
         user,
-        errorMessage, 
-
+        errorMessage,
+        isLoading, 
+        type,
 
         //* Métodos
         startLoginWithEmailAndPassword,
@@ -219,6 +266,8 @@ export const useAuthStore = () => {
         startLoginWithGoogleSignIn,
         startCreateUserForGoogleSignIn,
         startVerificationUserNameValid,
-        startLoginWithGoogle,
+        startOnCheckingLoadingTrue,
+        startOnCheckingLoadingFalse,
+        startSearchUserUsername,
     }
 }

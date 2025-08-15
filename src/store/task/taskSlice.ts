@@ -3,62 +3,11 @@ import type { Task, TaskState } from '../../interfaces';
 
 const initialState: TaskState = {
     tasks: [
-        {
-            id: '1',
-            name: 'Reclamar el mundo',
-            status: 'in-progress',
-            createdBy: 'matias123',
-            projectId: '1', // Assuming this task belongs to the first project
-        comments: [
-        { id: 'c1', text: 'Revisar estrategia global' },
-        { id: 'c2', text: 'Definir roadmap' },
-        ],
-        },
-        {
-            id: '2',
-            name: 'Pagar cuentas',
-            status: 'in-progress',
-            createdBy: 'matias123',
-            projectId: '1', // Assuming this task belongs to the second project
-            comments: [
-            { id: 'c3', text: 'Factura de energía pendiente' },
-            { id: 'c4', text: 'Confirmar monto con finanzas' },
-            ],
-        },
-        {
-            id: '3',
-            name: 'Enviar informe',
-            status: 'done',
-            createdBy: 'matias123',
-            projectId: '1',
-            comments: [
-            { id: 'c5', text: 'Enviado el 01/07' },
-            { id: 'c6', text: 'Recibido feedback' },
-            ],
-        },
-        {
-            id: '4',
-            name: 'Revisar código',
-            status: 'review',
-            createdBy: 'Laura',
-            projectId: '3',
-            comments: [
-            { id: 'c7', text: 'Faltan tests unitarios' },
-            { id: 'c8', text: 'Optimizar función X' },
-            ],
-        },
-        {
-            id: '5',
-            name: 'Sin categoría',
-            status: 'no-seleccion',
-            createdBy: 'Carlos',
-            projectId: '2',
-            comments: [],
-        },
     ],
     selectedProjectTasks: [], // Optional, in case tasks are filtered by project
     isLoading: false, // To indicate if tasks are being loaded
     selectedTask: null, // Optional, in case a task is selected
+    isLoadingTasks: false,
 };
 
 
@@ -94,7 +43,6 @@ export const taskSlice = createSlice({
                 state.selectedProjectTasks.push(payload);
             }
         },
-
         onDeleteTask(state, { payload }: PayloadAction<string>) {
             state.tasks = state.tasks.filter(task => task.id !== payload);
             state.selectedProjectTasks = state.selectedProjectTasks.filter(task => task.id !== payload);
@@ -128,9 +76,70 @@ export const taskSlice = createSlice({
         onClearSelectedProjectTasks(state) {
             state.selectedProjectTasks = [];
             state.selectedTask = null;
-        }
+        },
+        onLoadTasks: (state, {payload}) =>{
+            state.tasks = payload;
+        },
+        onLoadingTaskTrue: (state) =>{
+            state.isLoadingTasks = true;
+        },
+        onLoadingTaskFalse: (state) =>{
+            state.isLoadingTasks = false;
+        },
+        onClearTasks: (state) => {
+            state.tasks = [];
+            state.selectedProjectTasks = [];
+            state.selectedTask = null;
+        },
+        onUpdateTaskComment:(state, {payload}) =>{
+            const task = state.tasks.find(t => t.id === payload.taskId);
+            if (!task) return;                       
+
+            const comment = task.comments.find(c => c.id === payload.commentId);
+            if (comment) {
+                comment.text = payload.commentText;
+            }
+
+            const taskSelected = state.selectedProjectTasks.find(t => t.id === payload.taskId);
+            if (!taskSelected) return;                      
+
+            const commentSelected = taskSelected.comments.find(c => c.id === payload.commentId);
+            if (commentSelected) {
+                commentSelected.text = payload.commentText;
+            }
+            // También actualizá selectedTask si lo estás usando
+            if(!state.selectedTask) return; 
+            if (state.selectedTask?.id === payload.taskId) {
+                const selectedComment = state.selectedTask.comments.find(c => c.id === payload.commentId);
+                if (selectedComment) {
+                selectedComment.text = payload.commentText;
+                }
+            }
+        },
+        onDeleteTaskComment: (state, {payload}) => {
+            const task = state.selectedProjectTasks.find(t => t.id === payload.taskId);
+            if (!task) return;
+            
+            task.comments = task.comments.filter(c => {
+                return(c.id !== payload.commentId)
+            })
+
+            const taskArray = state.tasks.find(t => t.id === payload.taskId);
+            if (!taskArray) return;            
+            taskArray.comments = taskArray.comments.filter(c => {
+                return(c.id !== payload.commentId)
+            })
+
+
+            if(!state.selectedTask) return;
+            if (state.selectedTask?.id === payload.taskId) {
+                state.selectedTask.comments = state.selectedTask.comments.filter(
+                    c => c.id !== payload.commentId
+                );
+            }
+        },
     }
 });
 
 // Action creators are generated for each case reducer function
-export const { onUpdateTaskStatus, onAddNewTask, onDeleteTask, onSelectTask, onUpdateTask, onClearSelectedTask, onLoadTasksByProjectId, onClearSelectedProjectTasks, onSelectedActiveTask } = taskSlice.actions;
+export const { onUpdateTaskStatus, onAddNewTask, onDeleteTask, onSelectTask, onUpdateTask, onClearSelectedTask, onLoadTasksByProjectId, onClearSelectedProjectTasks, onSelectedActiveTask, onLoadTasks, onLoadingTaskTrue, onLoadingTaskFalse, onClearTasks, onUpdateTaskComment, onDeleteTaskComment } = taskSlice.actions;

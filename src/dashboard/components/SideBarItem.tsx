@@ -1,32 +1,46 @@
-import { Assignment, DeleteOutline, EditOutlined } from '@mui/icons-material'
+import { Assignment, DeleteOutline, EditOutlined, ExitToApp } from '@mui/icons-material'
 import { Button, FormHelperText, Grid, IconButton, Input, ListItem, ListItemButton, ListItemIcon, ListItemText } from '@mui/material'
 import { useMemo, useRef, useState } from 'react'
 import type { Project } from '../../interfaces'
-import { useClickOutside, useForm, useProjectsStore, useUiStore } from '../../hooks'
+import { useAuthStore, useClickOutside, useForm, useProjectsStore, useUiStore } from '../../hooks'
+import { SearchCollaboratingUsers } from './SearchCollaboratingUsers'
+import Swal from 'sweetalert2'
+
+interface FormState {
+    formName: string;
+    formcollaboratingProyectUsernames: string[];
+}
 
 
-export const SideBarItem = ({id, name , createdBy }: Project) => {
+
+export const SideBarItem = ({id, name , createdBy, collaboratingProyectUsernames }: Project) => {
     
     const [showForm, setShowForm] = useState(false);
 
+    
+    
     const formValidations = {
         formName: [ (value: string) => value.length >= 1, 'El nombre es obligatorio.'] as [(value: string) => boolean, string],
     };
-
+    
     const newName = useMemo(() => {
-        return name.length > 17
+        return name.length > 23
         ? name.substring(0, 17) + '...' 
         : name;
     },[name])
-
-    const { formName, onInputChange, formNameValid, isFormValid, onResetForm, formSubmitted, setformSubmitted } = useForm({
+    
+    const { formName, onInputChange, formNameValid, isFormValid, onResetForm, formSubmitted, formcollaboratingProyectUsernames, setformSubmitted, setCustomValue } = useForm<FormState>({
         formName: name,
+        formcollaboratingProyectUsernames: collaboratingProyectUsernames ?? [],
     }, formValidations);
-
-    const { isEditing, selectedProject, setActiveProject, startDeletingProject, startSavingProject, toggleEditing } = useProjectsStore();
-
+    
+    const { isEditing, selectedProject, setActiveProject, startDeletingProject, startSavingProject, toggleEditing, isSaving, startExitProject } = useProjectsStore();
+    
     const { startToggleSideBar } = useUiStore()
-
+    
+    const { user } = useAuthStore();
+    
+    const isAutor = user?.username === createdBy;
 
     const formRef = useRef<HTMLFormElement>(null);
 
@@ -45,10 +59,10 @@ export const SideBarItem = ({id, name , createdBy }: Project) => {
             
         }
         setShowForm(!showForm);
-        setActiveProject({ id, name, createdBy });
+        setActiveProject({ id, name, createdBy, collaboratingProyectUsernames });
     }
     const onSelectProject = () => {
-        setActiveProject({ id, name, createdBy });
+        setActiveProject({ id, name, createdBy, collaboratingProyectUsernames });
         startToggleSideBar();
     }
 
@@ -58,18 +72,51 @@ export const SideBarItem = ({id, name , createdBy }: Project) => {
         if(!isFormValid) return;
         startToggleSideBar();
         setShowForm(false);
-        toggleEditing();        
+        toggleEditing(); 
+        if (createdBy !== user?.username) return;       
         startSavingProject({
             id,
             name: formName,
             createdBy,
+            collaboratingProyectUsernames: formcollaboratingProyectUsernames,
         });
     }
 
-    const onDeleteProject = () => {
-        setActiveProject({ id, name, createdBy });
+    const onDeleteProject = async() => {
+        const result = await Swal.fire({
+            title: '¿Estás seguro?',
+            text: `Eliminaras El proyecto "${name}"`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#1976d2',
+            cancelButtonColor: '#d33',
+            confirmButtonText: 'Sí, eliminar',
+            cancelButtonText: 'Cancelar',
+        });
+
+        if (!result.isConfirmed) return;
+        setActiveProject({ id, name, createdBy, collaboratingProyectUsernames });
+        if (createdBy !== user?.username) return;
         startDeletingProject(id)
     }
+
+    const onClickOnExitProject = async() => {
+        const result = await Swal.fire({
+            title: '¿Estás seguro?',
+            text: 'Esta acción te eliminará como colaborador del proyecto.',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#1976d2',
+            cancelButtonColor: '#d33',
+            confirmButtonText: 'Sí, salir',
+            cancelButtonText: 'Cancelar',
+        });
+
+        if (!result.isConfirmed) return;
+
+        startExitProject(id);
+    }
+
 
     return (
         <ListItem
@@ -77,8 +124,9 @@ export const SideBarItem = ({id, name , createdBy }: Project) => {
                 sx={{
                     backgroundColor: selectedProject?.id === id ? 'rgba(25,118,210,0.16)' : 'transparent',
                     borderRadius: 1,
-                    transition: 'background-color 0.3s ease'
-                }}
+                    transition: 'background-color 0.3s ease',
+                    margin:0,
+                }}                
         >
             <form 
                 ref={formRef}
@@ -96,10 +144,16 @@ export const SideBarItem = ({id, name , createdBy }: Project) => {
                         width: '100%',
                         alignItems: 'center',
                         justifyContent: 'center',
+                        flexDirection:'column',
                         gap: 1,
                     }}                
                 >
                     <Input 
+                        sx={{
+                            width:'100%',
+                            margin:2,
+                            mr: 2,
+                        }}
                         type="text" 
                         placeholder="Editar Nombre"
                         name="formName"
@@ -112,47 +166,73 @@ export const SideBarItem = ({id, name , createdBy }: Project) => {
                         error
                     >{ (!!formNameValid && formSubmitted) ? formNameValid : '' }
                     </FormHelperText>
-                    <Button type="submit">Guardar</Button>
+                    <SearchCollaboratingUsers
+                        collaboratorsUsers={formcollaboratingProyectUsernames}
+                        onCollaboratorsChange={updatedList => setCustomValue('formcollaboratingProyectUsernames', updatedList)}
+                    />
+                    <Button 
+                        type="submit"
+                        disabled={ isSaving }
+                    >Guardar</Button>
                 </Grid>
 
             </form>
             <ListItemButton
                 sx={{
                     display: `${ showForm ? 'none' : 'flex'}`,
+                    textAlign:'center'
                 }}
                 onClick={ onSelectProject }
             >
-                <ListItemIcon>
+                <ListItemIcon
+                    sx={{
+                        mb:4,
+                        mt:4,
+                    }}
+                >
                     <Assignment/>
                 </ListItemIcon>
-                <Grid container>
+                <Grid
+                    sx={{
+                        textAlign:'center',
+                        width:'100%',
+                    }}
+                    container>
                     <ListItemText
+                        sx={{
+                            mb:3,
+                            mt:3,
+                        }}
                         primary={ newName }
                     />
                 </Grid>
             </ListItemButton>
-            {/* <ListItemText
-                secondary={ `Creado por: ${ createdBy }` }
-                sx={{ textAlign: 'right', flexGrow: 1 }}
-            /> */}
             <ListItemButton
-
                 sx={{ 
-                    display: `${ showForm ? 'none' : 'flex'}`, 
-                    flexDirection: 'column', alignItems: 'center', gap: 1 }}
+                    display: `${showForm ? 'none' : 'flex'}`,
+                    flexDirection: 'column', alignItems: 'center', gap: 1 
+                }}
             >
-                <IconButton
-                    sx={{ color: 'text.secondary' }}
-                    onClick={ onClickOnEditProject }
-                    disabled={ isEditing }
-                >
+                <IconButton sx={{ 
+                        display: `${isAutor? 'none': 'flex'}`,
+                        mt: 3,
+                        mb:3, 
+                        color: 'text.secondary' 
+                    }} 
+                    onClick={onClickOnExitProject} 
+                    disabled={isEditing}>
+                    <ExitToApp/>
+                </IconButton>
+                <IconButton sx={{ 
+                    display: `${isAutor? 'flex': 'none'}`, 
+                    color: 'text.secondary',
+                    }} 
+                    onClick={onClickOnEditProject} disabled={isEditing}>
                     <EditOutlined />
                 </IconButton>
-                <IconButton
-                    sx={{ color: 'text.secondary' }}
-                    onClick={ onDeleteProject }
-                    disabled={ isEditing }
-                >
+                <IconButton sx={{ 
+                    display: `${isAutor? 'flex': 'none'}`,
+                    color: 'text.secondary' }} onClick={onDeleteProject} disabled={isEditing}>
                     <DeleteOutline />
                 </IconButton>
             </ListItemButton>

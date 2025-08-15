@@ -12,12 +12,13 @@ import {
 import { Link as RouterLink } from "react-router-dom";
 import { useAuthStore, useForm } from "../../hooks";
 import { useState, type FormEvent, type ChangeEvent } from 'react';
+import { ErrorMessage } from "../../dashboard";
 
 export const RegisterPage = () => {
 
     const [passwordEqual, setPasswordEqual] = useState('');
 
-    const { startVerificationUserNameValid, startRegister } = useAuthStore();
+    const { startVerificationUserNameValid, startRegister, isLoading, startOnCheckingLoadingTrue, startOnCheckingLoadingFalse } = useAuthStore();
 
     const [usernameAlreadyExists, setUsernameAlreadyExists] = useState('');
 
@@ -38,21 +39,38 @@ export const RegisterPage = () => {
 
     const onSubmitForm = async(e:FormEvent)=>{
         e.preventDefault();
+        startOnCheckingLoadingTrue();
         setformSubmitted(true);
-        
-        const isUsernameAlreadyExist = await startVerificationUserNameValid(username);
-        if(isUsernameAlreadyExist){
-            setUsernameAlreadyExists('El usuario ya existe')
-        }
+
         if(password !== password2){
+            startOnCheckingLoadingFalse();
             return setPasswordEqual('Las Contraseñas no coinciden');
         }else{
             setPasswordEqual('');
         }
-        if(!isFormValid || isUsernameAlreadyExist) return;
+        try {
+            const isUsernameAlreadyExist = await startVerificationUserNameValid(username);
+            console.log(isUsernameAlreadyExist);
+            
+            if(isUsernameAlreadyExist){
+                startOnCheckingLoadingFalse();
+                setUsernameAlreadyExists('El usuario ya existe')
+                return;
+            }
+            if(!isFormValid || isUsernameAlreadyExist) return;
+    
+            startRegister({ name, username, email, password});
+            setformSubmitted(false);
+            startOnCheckingLoadingFalse();
+            
+        } catch (error) {
+            console.log(error);
+            setUsernameAlreadyExists('Error al registrar el usuario');            
+            setformSubmitted(false);
+            startOnCheckingLoadingFalse();
 
-        startRegister({ name, username, email, password});
-        setformSubmitted(false);
+        }
+        
     }
 
 
@@ -66,6 +84,7 @@ export const RegisterPage = () => {
             px: 2,
         }}
         >
+        <ErrorMessage/>
         <Box
             sx={{
             bgcolor: "background.paper",
@@ -162,6 +181,7 @@ export const RegisterPage = () => {
                 color="primary"
                 fullWidth
                 sx={{ mt: 2 }}
+                disabled={ isLoading }
             >
                 Resgitrarme
             </Button>
@@ -181,5 +201,5 @@ export const RegisterPage = () => {
             </Typography>
         </Box>
         </Grid>
-    );
-};
+    )
+}
