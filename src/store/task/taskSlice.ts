@@ -116,6 +116,23 @@ export const taskSlice = createSlice({
                 }
             }
         },
+        onAddTaskComment: (state, {payload}) => {
+            if (!payload.comment || !payload.comment.id) return;
+            const task = state.selectedProjectTasks.find(t => t.id === payload.taskId);
+            if (!task) return;
+            
+            task.comments.push(payload.comment);
+
+            const taskArray = state.tasks.find(t => t.id === payload.taskId);
+            if (!taskArray) return;            
+            taskArray.comments.push(payload.comment);
+
+
+            if(!state.selectedTask) return;
+            if (state.selectedTask?.id === payload.taskId) {
+                state.selectedTask.comments.push(payload.comment)
+            }
+        },
         onDeleteTaskComment: (state, {payload}) => {
             const task = state.selectedProjectTasks.find(t => t.id === payload.taskId);
             if (!task) return;
@@ -142,4 +159,4 @@ export const taskSlice = createSlice({
 });
 
 // Action creators are generated for each case reducer function
-export const { onUpdateTaskStatus, onAddNewTask, onDeleteTask, onSelectTask, onUpdateTask, onClearSelectedTask, onLoadTasksByProjectId, onClearSelectedProjectTasks, onSelectedActiveTask, onLoadTasks, onLoadingTaskTrue, onLoadingTaskFalse, onClearTasks, onUpdateTaskComment, onDeleteTaskComment } = taskSlice.actions;
+export const { onUpdateTaskStatus, onAddNewTask, onDeleteTask, onSelectTask, onUpdateTask, onClearSelectedTask, onLoadTasksByProjectId, onClearSelectedProjectTasks, onSelectedActiveTask, onLoadTasks, onLoadingTaskTrue, onLoadingTaskFalse, onClearTasks, onUpdateTaskComment, onDeleteTaskComment, onAddTaskComment } = taskSlice.actions;

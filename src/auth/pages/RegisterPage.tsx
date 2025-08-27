@@ -81,7 +81,9 @@ export const RegisterPage = () => {
             alignItems: "center",
             justifyContent: "center",
             bgcolor: "background.default",
+            flexDirection:'column',
             px: 2,
+            mt:1,
         }}
         >
         <ErrorMessage/>

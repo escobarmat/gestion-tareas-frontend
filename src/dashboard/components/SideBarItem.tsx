@@ -1,6 +1,6 @@
 import { Assignment, DeleteOutline, EditOutlined, ExitToApp } from '@mui/icons-material'
 import { Button, FormHelperText, Grid, IconButton, Input, ListItem, ListItemButton, ListItemIcon, ListItemText } from '@mui/material'
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react'
 import type { Project } from '../../interfaces'
 import { useAuthStore, useClickOutside, useForm, useProjectsStore, useUiStore } from '../../hooks'
 import { SearchCollaboratingUsers } from './SearchCollaboratingUsers'
@@ -11,9 +11,14 @@ interface FormState {
     formcollaboratingProyectUsernames: string[];
 }
 
+interface SideBarItemProps extends Project {
+    handleClick?: (id:string) => void;
+}
 
 
-export const SideBarItem = ({id, name , createdBy, collaboratingProyectUsernames }: Project) => {
+
+
+export const SideBarItem = ({id, name , createdBy, collaboratingProyectUsernames, handleClick }:SideBarItemProps) => {
     
     const [showForm, setShowForm] = useState(false);
 
@@ -34,7 +39,7 @@ export const SideBarItem = ({id, name , createdBy, collaboratingProyectUsernames
         formcollaboratingProyectUsernames: collaboratingProyectUsernames ?? [],
     }, formValidations);
     
-    const { isEditing, selectedProject, setActiveProject, startDeletingProject, startSavingProject, toggleEditing, isSaving, startExitProject } = useProjectsStore();
+    const { isEditing, selectedProject, setActiveProject, startDeletingProject, startSavingProject, toggleEditing, isSaving, startExitProject, startCancelEditing } = useProjectsStore();
     
     const { startToggleSideBar } = useUiStore()
     
@@ -53,7 +58,8 @@ export const SideBarItem = ({id, name , createdBy, collaboratingProyectUsernames
         toggleEditing();        
     });
     
-    const onClickOnEditProject = () => {
+    const onClickOnEditProject = (e:MouseEvent<HTMLButtonElement>) => {
+        e.stopPropagation();
         if(!isEditing){
             toggleEditing();
             
@@ -64,16 +70,18 @@ export const SideBarItem = ({id, name , createdBy, collaboratingProyectUsernames
     const onSelectProject = () => {
         setActiveProject({ id, name, createdBy, collaboratingProyectUsernames });
         startToggleSideBar();
+        if(!handleClick) return;
+        handleClick(id)
     }
 
-    const onEditProject = (e: React.FormEvent<HTMLFormElement>) => {
+    const onEditProject = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         setformSubmitted(true)
         if(!isFormValid) return;
         startToggleSideBar();
         setShowForm(false);
-        toggleEditing(); 
-        if (createdBy !== user?.username) return;       
+        if (createdBy !== user?.username) return;    
+        startCancelEditing();   
         startSavingProject({
             id,
             name: formName,
@@ -82,7 +90,9 @@ export const SideBarItem = ({id, name , createdBy, collaboratingProyectUsernames
         });
     }
 
-    const onDeleteProject = async() => {
+    const onDeleteProject = async(e:MouseEvent) => {
+        e.stopPropagation();
+        setActiveProject({ id, name, createdBy, collaboratingProyectUsernames });
         const result = await Swal.fire({
             title: '¿Estás seguro?',
             text: `Eliminaras El proyecto "${name}"`,
@@ -95,12 +105,12 @@ export const SideBarItem = ({id, name , createdBy, collaboratingProyectUsernames
         });
 
         if (!result.isConfirmed) return;
-        setActiveProject({ id, name, createdBy, collaboratingProyectUsernames });
         if (createdBy !== user?.username) return;
         startDeletingProject(id)
     }
 
-    const onClickOnExitProject = async() => {
+    const onClickOnExitProject = async(e:MouseEvent) => {
+        e.stopPropagation();
         const result = await Swal.fire({
             title: '¿Estás seguro?',
             text: 'Esta acción te eliminará como colaborador del proyecto.',
@@ -128,114 +138,124 @@ export const SideBarItem = ({id, name , createdBy, collaboratingProyectUsernames
                     margin:0,
                 }}                
         >
-            <form 
-                ref={formRef}
-            onSubmit={ (e) => onEditProject(e) }
-                style={{ 
-                    display: `${ showForm ? 'flex' : 'none' }`, 
-                    width: '100%',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '1rem',
+            <Grid
+                sx={{
+                    display: showForm ? 'flex' : 'none',
+                    m: 2,
+                    alignItems:'center'
                 }}
             >
-                <Grid container
-                    sx={{ 
-                        width: '100%',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexDirection:'column',
-                        gap: 1,
-                    }}                
-                >
-                    <Input 
-                        sx={{
-                            width:'100%',
-                            margin:2,
-                            mr: 2,
-                        }}
-                        type="text" 
+            <form
+                ref={formRef}
+                onSubmit={onEditProject}
+                style={{ width: '100%' }}
+            >
+                <Grid container spacing={2} sx={{ width: '100%' }}>
+                    <Grid  size={{xs:12}}>
+                    <Input
+                        fullWidth
+                        type="text"
                         placeholder="Editar Nombre"
                         name="formName"
                         autoFocus
                         value={formName}
-                        onChange={ onInputChange }
+                        onChange={onInputChange}
                         error={!!formNameValid && formSubmitted}
                     />
-                    <FormHelperText
-                        error
-                    >{ (!!formNameValid && formSubmitted) ? formNameValid : '' }
+                    <FormHelperText error>
+                        {formNameValid && formSubmitted ? formNameValid : ''}
                     </FormHelperText>
+                    </Grid>
+
+                    <Grid size={{xs:12}}>
                     <SearchCollaboratingUsers
                         collaboratorsUsers={formcollaboratingProyectUsernames}
-                        onCollaboratorsChange={updatedList => setCustomValue('formcollaboratingProyectUsernames', updatedList)}
+                        onCollaboratorsChange={(updatedList) =>
+                        setCustomValue('formcollaboratingProyectUsernames', updatedList)
+                        }
                     />
-                    <Button 
-                        type="submit"
-                        disabled={ isSaving }
-                    >Guardar</Button>
-                </Grid>
+                    </Grid>
 
-            </form>
-            <ListItemButton
+                    <Grid size={{xs:12}}>
+                    <Button type="submit" fullWidth disabled={isSaving}>
+                        Guardar
+                    </Button>
+                    </Grid>
+                </Grid>
+                </form>
+            </Grid>
+            <Grid
+                onClick={ onSelectProject }
                 sx={{
                     display: `${ showForm ? 'none' : 'flex'}`,
-                    textAlign:'center'
+                    flexDirection:'row',
+                    alignContent:'space-around',
+                    width:'100%'
                 }}
-                onClick={ onSelectProject }
             >
-                <ListItemIcon
+                <ListItemButton
                     sx={{
-                        mb:4,
-                        mt:4,
+                        textAlign:'center'
                     }}
                 >
-                    <Assignment/>
-                </ListItemIcon>
-                <Grid
-                    sx={{
-                        textAlign:'center',
-                        width:'100%',
-                    }}
-                    container>
-                    <ListItemText
+                    <ListItemIcon
                         sx={{
-                            mb:3,
-                            mt:3,
+                            mb:4,
+                            mt:4,
                         }}
-                        primary={ newName }
-                    />
+                    >
+                        <Assignment/>
+                    </ListItemIcon>
+                    <Grid
+                        sx={{
+                            textAlign:'center',
+                            width:'100%',
+                        }}
+                        container>
+                        <ListItemText
+                            sx={{
+                                mb:0,
+                                mt:0,
+                            }}
+                            primary={ newName }
+                        />
+                    </Grid>
+                </ListItemButton>
+                    <ListItemButton
+                        sx={{ 
+                            display: `${showForm ? 'none' : 'flex'}`,
+                            flexDirection: 'column', alignItems: 'center',
+                            justifyContent: 'center', 
+                            gap: 1 
+                        }}
+                    >
+                        <IconButton sx={{ 
+                                display: `${isAutor? 'none': 'flex'}`,
+                                mt: 3,
+                                mb:3, 
+                                color: 'text.secondary' 
+                            }} 
+                            onClick={(e) =>onClickOnExitProject(e)} 
+                            disabled={isEditing}>
+                            <ExitToApp/>
+                        </IconButton>
+                        <IconButton sx={{ 
+                            display: `${isAutor? 'flex': 'none'}`, 
+                            color: 'text.secondary',
+                            }} 
+                            onClick={(e)=>onClickOnEditProject(e)} 
+                            disabled={isEditing}>
+                            <EditOutlined />
+                        </IconButton>
+                        <IconButton sx={{ 
+                            display: `${isAutor? 'flex': 'none'}`,
+                            color: 'text.secondary' }} 
+                            onClick={(e)=>onDeleteProject(e)} 
+                            disabled={isEditing}>
+                            <DeleteOutline />
+                        </IconButton>
+                    </ListItemButton>
                 </Grid>
-            </ListItemButton>
-            <ListItemButton
-                sx={{ 
-                    display: `${showForm ? 'none' : 'flex'}`,
-                    flexDirection: 'column', alignItems: 'center', gap: 1 
-                }}
-            >
-                <IconButton sx={{ 
-                        display: `${isAutor? 'none': 'flex'}`,
-                        mt: 3,
-                        mb:3, 
-                        color: 'text.secondary' 
-                    }} 
-                    onClick={onClickOnExitProject} 
-                    disabled={isEditing}>
-                    <ExitToApp/>
-                </IconButton>
-                <IconButton sx={{ 
-                    display: `${isAutor? 'flex': 'none'}`, 
-                    color: 'text.secondary',
-                    }} 
-                    onClick={onClickOnEditProject} disabled={isEditing}>
-                    <EditOutlined />
-                </IconButton>
-                <IconButton sx={{ 
-                    display: `${isAutor? 'flex': 'none'}`,
-                    color: 'text.secondary' }} onClick={onDeleteProject} disabled={isEditing}>
-                    <DeleteOutline />
-                </IconButton>
-            </ListItemButton>
         </ListItem>
     )
 }

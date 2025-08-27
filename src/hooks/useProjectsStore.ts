@@ -164,6 +164,7 @@ export const useProjectsStore = () => {
             if (data.ok) {
                 dispatch(removeCollaboratorProjectById(projectId))
                 dispatch(onClearSelectedProject());
+                dispatch(onClearSelectedProjectTasks());
                 setMessage({ msg: data.msg, type: 'success' }, 5000, dispatch);
             }
         } catch (error) {

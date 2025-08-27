@@ -72,6 +72,7 @@ export const LoginPage = () => {
         sx={{
             alignItems: "center",
             justifyContent: "center",
+            flexDirection: 'column',
             bgcolor: "background.default",
             px: 2,
         }}
@@ -85,6 +86,7 @@ export const LoginPage = () => {
             padding: 6,
             borderRadius: 2,
             boxShadow: 3,
+            mt:1,
             }}
         >
             <Typography variant="h5" fontWeight="bold" mb={3} textAlign="center">

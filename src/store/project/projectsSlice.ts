@@ -15,18 +15,18 @@ export const projectsSlice = createSlice({
     initialState,
     reducers: {
         onAddProject: (state, action: PayloadAction<Project>) => {
-            state.projects.unshift(action.payload);
+            state.projects.push(action.payload);
         },
         onRemoveProject: (state, action: PayloadAction<string>) => {
             state.projects = state.projects.filter(p => p.id !== action.payload);
             if (state.selectedProject?.id === action.payload) {
-                state.selectedProject = state.projects[0] ?? null; // selecciona el primero o null si no queda nada
+                state.selectedProject = state.projects[state.projects.length-1] ?? null; // selecciona el primero o null si no queda nada
             }
         },
         onRemoveProjectCollaborator: (state, action: PayloadAction<string>) => {
             state.collaboratorsProjects = state.collaboratorsProjects.filter(p => p.id !== action.payload);
             if (state.selectedProject?.id === action.payload) {
-                state.selectedProject = state.projects[0] ?? null; // selecciona el primero o null si no queda nada
+                state.selectedProject = state.projects[-1] ?? null; // selecciona el ultimo o null si no queda nada
             }
         },
         onUpdateProject: (state, action: PayloadAction<Project>) => {

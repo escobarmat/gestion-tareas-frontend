@@ -3,7 +3,6 @@ import {
 Card,
 CardHeader,
 CardContent,
-CardActions,
 IconButton,
 Avatar,
 Typography,
@@ -11,7 +10,6 @@ List,
 ListItem,
 Divider,
 Box,
-TextField,
 Button,
 } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
@@ -21,6 +19,7 @@ import type { Task } from '../../interfaces';
 import { Fragment, useEffect, useState, type FC } from 'react';
 import { useAuthStore, useProjectsStore, useTasksStore } from '../../hooks';
 import Swal from 'sweetalert2';
+import { CommentEditor } from './CommentEditor';
 
 interface Props {
 task: Task;
@@ -34,13 +33,23 @@ export const TaskCard: FC<Props> = ({ task, onEdit, onDelete }) => {
 
     const { user } = useAuthStore();
 
-    const { selectedTask, startEditComment, startOnDeleteComment, setActiveTask } = useTasksStore();
+    const { selectedTask, startEditComment, startOnDeleteComment, setActiveTask, startAddComment } = useTasksStore();
 
     
     const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
     const [editedText, setEditedText] = useState('');
 
+    const [isAddingComment, setIsAddingComment] = useState(false);
+
+    const [visibleCount, setVisibleCount] = useState(2);
+
+
+    const [newComment, setNewComment] = useState('');
+    const [errorComment, setErrorComment] = useState('');
+
+
     useEffect(() => {
+        setErrorComment('')
         startCancelEditing()
         
     }, [task.comments, selectedTask?.comments]);
@@ -71,20 +80,39 @@ export const TaskCard: FC<Props> = ({ task, onEdit, onDelete }) => {
     }
 
     const onSaveEditedComment = () => {
-
+        if (editedText.trim().length < 4) {
+            setErrorComment('El comentario debe tener mínimo 4 caracteres');
+            return;
+        }
         if (!selectedTask || !editingCommentId) return;
-        console.log('paso');
         startEditComment(selectedTask.id, editingCommentId, editedText);
+        setErrorComment('')
         setEditingCommentId(null);
         setEditedText('');
         startCancelEditing()
     };
 
     const onCancelEdit = () => {
+        setErrorComment('')
         setEditingCommentId(null);
         setEditedText('');
         startCancelEditing()
     };
+
+    const onAddComment = () => {
+        if (newComment.trim().length < 4) {
+            setErrorComment('El comentario debe tener mínimo 4 caracteres');
+            return;
+        }
+        if (!newComment.trim() || !task) return;
+        setActiveTask(task);
+        startAddComment(task.id, newComment.trim());
+        setNewComment('');
+        setErrorComment('')
+        startCancelEditing();
+        setIsAddingComment(false);
+    };
+
 
 
     return(<Card
@@ -133,72 +161,65 @@ export const TaskCard: FC<Props> = ({ task, onEdit, onDelete }) => {
 
         {/* Contenido: lista de comentarios */}
         <CardContent sx={{ pt: 0 }}>
-        <Typography variant="subtitle2" gutterBottom>
-            Comentarios
-        </Typography>
-        <List dense disablePadding>
-        {task.comments.length === 0 ? (
-            <ListItem>
-            <Typography variant="body2" color="text.secondary">
-                No hay comentarios
+            <Typography variant="subtitle2" gutterBottom>
+                Comentarios
             </Typography>
-            </ListItem>
-        ) : (
-            task.comments.map(({ id, text, createdBy }, index) => (
-                <Fragment key={id}>
-                    {index > 0 && <Divider component="li" />}
-                    <ListItem
-                    sx={{
-                        position: 'relative',
-                        '&:hover .comment-actions': {
-                        opacity: 1,
-                        pointerEvents: 'auto',
-                        },
-                    }}
-                    >
-                    {/* Contenido del comentario */}
-                    <Box sx={{ display: 'flex', alignItems: 'center', flexGrow: 1 }}>
-                    <CommentIcon fontSize="small" sx={{ mr: 1 }} />
-                        {editingCommentId === id ? (
-                            <Box sx={{ flexGrow: 1 }}>
-                            <TextField
-                                fullWidth
-                                size="small"
+            <List dense disablePadding>
+                {task.comments.length === 0 ? (
+                    <ListItem>
+                    <Typography variant="body2" color="text.secondary">
+                        No hay comentarios
+                    </Typography>
+                    </ListItem>
+                ) : (
+                    task.comments.slice(0, visibleCount).map(({ id, text, createdBy }, index) => (
+                    <Fragment key={id}>
+                        {index > 0 && <Divider component="li" />}
+                        <ListItem
+                        sx={{
+                            position: 'relative',
+                            py: editingCommentId === id ? 0 : 1,
+                            px: editingCommentId === id ? 0 : 2,
+                            '&:hover .comment-actions': {
+                            opacity: 1,
+                            pointerEvents: 'auto',
+                            },
+                        }}
+                        >
+                        <Box sx={{ display: 'flex', alignItems: 'center', flexGrow: 1 }}>
+                            {editingCommentId === id ? (
+                            <CommentEditor
+                                mode="edit"
                                 value={editedText}
-                                onChange={(e) => setEditedText(e.target.value)}
-                                variant="outlined"
-                                autoFocus
-                                />
-                                <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 1, gap: 1 }}>
-                                <Button size="small" variant="contained" onClick={onSaveEditedComment}>
-                                    Guardar
-                                </Button>
-                                <Button size="small" variant="outlined" onClick={onCancelEdit}>
-                                    Cancelar
-                                </Button>
-                                </Box>
-                            </Box>
+                                onChange={(value) => setEditedText(value)}
+                                onCancel={onCancelEdit}
+                                onSave={onSaveEditedComment}
+                                error={errorComment}
+                            />
                             ) : (
-                            <Typography variant="body2">
+                            <>
+                                <CommentIcon fontSize="small" sx={{ mr: 1 }} />
+                                <Typography variant="body2">
                                 <Box
-                                component="span"
-                                color={user?.username === createdBy ? '#1976d2' : 'text.primary'}
+                                    component="span"
+                                    color={user?.username === createdBy ? '#1976d2' : 'text.primary'}
                                 >
-                                <strong>@{createdBy} </strong>
+                                    <strong>@{createdBy} </strong>
                                 </Box>
                                 {text}
-                            </Typography>
+                                </Typography>
+                            </>
                             )}
                         </Box>
 
-                        {/* Íconos superpuestos */}
                         <Box
                             className="comment-actions"
                             sx={{
                             position: 'absolute',
                             top: 4,
                             right: 4,
-                            visibility: (user?.username === createdBy && !editingCommentId) ? 'visible' : 'hidden',
+                            visibility:
+                                user?.username === createdBy && !editingCommentId ? 'visible' : 'hidden',
                             gap: 0.5,
                             opacity: 0,
                             pointerEvents: 'none',
@@ -214,37 +235,78 @@ export const TaskCard: FC<Props> = ({ task, onEdit, onDelete }) => {
                             '&:hover .comment-actions, &:focus-within .comment-actions': {
                                 opacity: 1,
                                 pointerEvents: 'auto',
-                            }
-
-                        }}
+                            },
+                            }}
                         >
-                        <IconButton 
-                            size="small" 
+                            <IconButton
+                            size="small"
                             aria-label="editar comentario"
                             disabled={isEditing}
-                            onClick={()=>onEditComment(id, text)}
-                        >
+                            onClick={() => {
+                                onEditComment(id, text);
+                                startOnEditing();
+                            }}
+                            >
                             <EditIcon fontSize="small" />
-                        </IconButton>
-                        <IconButton 
-                            size="small"   
-                            color="error" aria-label="eliminar comentario"
+                            </IconButton>
+                            <IconButton
+                            size="small"
+                            color="error"
+                            aria-label="eliminar comentario"
                             disabled={isEditing}
-                            onClick={()=>onDeleteComment(id, text)}      
-                        >
+                            onClick={() => onDeleteComment(id, text)}
+                            >
                             <DeleteIcon fontSize="small" />
-                        </IconButton>
-                    </Box>
-                    </ListItem>
-                </Fragment>
-                ))
-            )}
+                            </IconButton>
+                        </Box>
+                        </ListItem>
+                    </Fragment>
+                    ))
+                )}
             </List>
-        </CardContent>
+            {visibleCount < task.comments.length && (
+                <Box sx={{ mt: 1, display: 'flex', justifyContent: 'center' }}>
+                    <Button
+                    variant="text"
+                    size="small"
+                    onClick={() => setVisibleCount((prev) => prev + 2)}
+                    >
+                    Leer más...
+                    </Button>
+                </Box>
+            )}
 
-        {/* Acciones adicionales si las necesitás */}
-        <CardActions disableSpacing>
-        {/* Podrías añadir aquí más botones o información */}
-        </CardActions>
+            {!isAddingComment && (
+                <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end' }}>
+                    <Button
+                        variant="outlined"
+                        size="small"
+                        onClick={() =>{
+                            setIsAddingComment(true)
+                            startOnEditing();
+                        }}
+                        disabled={isEditing}
+                    >
+                        Agregar comentario
+                    </Button>
+                </Box>
+            )}
+            {isAddingComment && (
+                <CommentEditor
+                    mode={'add'}
+                    value={newComment}
+                    error={errorComment}
+                    onCancel={() => {
+                        setNewComment('');
+                        setIsAddingComment(false);
+                        setErrorComment('');
+                        startCancelEditing();
+                    }}
+                    onSave={onAddComment}
+                    onChange={(value) => setNewComment(value)}
+                />
+            )}
+
+        </CardContent>
     </Card>
 )};

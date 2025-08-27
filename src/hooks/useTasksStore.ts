@@ -2,7 +2,7 @@ import Swal from "sweetalert2";
 import { tasksApi } from "../api";
 import { setMessage } from "../helpers";
 import type { Task } from "../interfaces";
-import { onAddNewTask, onCloseTaskModal, onDeleteTask, onDeleteTaskComment, onLoadingTaskFalse, onLoadingTaskTrue, onLoadTasks, onLoadTasksByProjectId, onSelectedActiveTask, onSelectTask, onUpdateTask, onUpdateTaskComment, onUpdateTaskStatus, useAppDispatch, useAppSelector } from "../store";
+import { onAddNewTask, onAddTaskComment, onCloseTaskModal, onDeleteTask, onDeleteTaskComment, onLoadingTaskFalse, onLoadingTaskTrue, onLoadTasks, onLoadTasksByProjectId, onSelectedActiveTask, onSelectTask, onUpdateTask, onUpdateTaskComment, onUpdateTaskStatus, useAppDispatch, useAppSelector } from "../store";
 
 interface TaskReturn {
     id: string;
@@ -250,6 +250,21 @@ export const useTasksStore = () => {
         }
     }
 
+    const startAddComment = async(taskId: string, commentText: string) => {
+        try {
+            const { data } = await tasksApi.patch(`/task/comments/${taskId}/new`, {commentText});
+            if(!data.ok){
+                return setMessage(data.msg ||'Hubo un error el actualizar el comentario', 5000, dispatch);
+            }
+            const { comment } = data
+
+            dispatch(onAddTaskComment({taskId, comment}));
+            setMessage({msg:data.msg ||'Comentario Agregado correctamente.', type:'success'}, 5000, dispatch);
+        } catch (error: unknown) {
+            setMessage((error as any).response.data.msg ||'Hubo un error el crear el comentario', 5000, dispatch);
+        }
+    }
+
 
     return{
         //*Propiedades
@@ -270,5 +285,6 @@ export const useTasksStore = () => {
         startLoadTasks,
         startEditComment,
         startOnDeleteComment,
+        startAddComment,
     }
 }
