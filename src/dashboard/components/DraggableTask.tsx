@@ -1,5 +1,6 @@
 // src/components/DraggableTask.tsx
-import React from 'react';
+import type { FC } from 'react';
+
 import { useDrag } from 'react-dnd';
 import { CircularProgress, ListItem, Grid, Typography } from '@mui/material';
 import type { Task } from '../../interfaces';       
@@ -7,9 +8,9 @@ import { TaskCard } from '../';
 import {  useTasksStore, useUiStore } from '../../hooks';
 import Swal from 'sweetalert2';
 
-interface Props { task: Task; }
+interface Props { task: Task; color:string }
 
-export const DraggableTask: React.FC<Props> = ({ task }) => {
+export const DraggableTask: FC<Props> = ({ task, color }) => {
 
     const { startOpenTaskModal } = useUiStore();
     const { isLoading, isLoadingTasks, setActiveTask, startDeletingTask } = useTasksStore();
@@ -49,7 +50,7 @@ export const DraggableTask: React.FC<Props> = ({ task }) => {
             sx={{
                 opacity: isDragging ? 0.4 : 1,
                 cursor: 'move',
-                borderLeft: '4px solid #9bcedf',
+                borderLeft: `4px solid ${color}80 `,
                 borderTopLeftRadius: '8px',
                 borderBottomLeftRadius: '8px',
                 mt: 2,
@@ -58,6 +59,7 @@ export const DraggableTask: React.FC<Props> = ({ task }) => {
                 display: 'flex',
                 justifyContent: 'center',
                 alignItems: 'center',
+                
             }}
             >
             {isLoading || isLoadingTasks ? (
@@ -82,6 +84,7 @@ export const DraggableTask: React.FC<Props> = ({ task }) => {
                 task={task}
                 onEdit={onEditTaskCard}
                 onDelete={onDeleteTaskCard}
+                color={color}
                 />
             )}
             </ListItem>

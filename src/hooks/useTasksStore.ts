@@ -9,6 +9,7 @@ interface TaskReturn {
     name: string;
     status: 'no-seleccion'|'in-progress' | 'done'|'review'; // Podés ajustar los estados válidos
     comments: Comment[];
+    modifiedBy: string,
     createdBy: string;
     project: ProjectReturn;
 }
@@ -54,12 +55,9 @@ export const useTasksStore = () => {
                 return;
             }
             const allProjects = [...projects, ...collaboratorsProjects];
+            const projectIds = allProjects.map(project => project.id).join(',')
 
-            const { data } = await tasksApi.get('/task', {
-                params: {
-                    projectIds: allProjects.map(project => project.id).join(',')
-                }
-            });
+            const { data } = await tasksApi.post('/task', {projectIds});
 
             const { ok, tasks } = data;            
             
@@ -84,6 +82,7 @@ export const useTasksStore = () => {
                 name: task.name,
                 status: task.status,
                 createdBy: task.createdBy,
+                modifiedBy: task.modifiedBy,
                 projectId: task.projectId,
                 comments: task.comments.map(comment => ({
                     id: comment.id,
@@ -122,6 +121,7 @@ export const useTasksStore = () => {
                         name: taskValue.name,
                         projectId: taskValue.projectId,
                         createdBy: taskValue.createdBy,
+                        modifiedBy: taskValue.modifiedBy,
                         comments: taskValue.comments,
                     }
                     const { data } = await tasksApi.put(`/task/${taskValue.id}`, updatedTask);
@@ -131,6 +131,7 @@ export const useTasksStore = () => {
                         name: task.name,
                         status: task.status,
                         createdBy: task.createdBy,
+                        modifiedBy: task.modifiedBy,
                         projectId: task.projectId,
                         comments: task.comments,
                     }                
@@ -156,6 +157,7 @@ export const useTasksStore = () => {
                 name: task.name,
                 status: task.status,
                 createdBy: task.createdBy,
+                modifiedBy: task.modifiedBy ?? 'no-modified',
                 projectId: task.project.id,
                 comments: task.comments.map(comment => ({
                     id: comment.id,

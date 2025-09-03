@@ -25,9 +25,10 @@ interface Props {
 task: Task;
 onEdit: (id: string) => void;
 onDelete: (id: string) => void;
+color: string;
 }
 
-export const TaskCard: FC<Props> = ({ task, onEdit, onDelete }) => {
+export const TaskCard: FC<Props> = ({ task, onEdit, onDelete, color }) => {
     
     const { isEditing, startOnEditing, startCancelEditing } = useProjectsStore();
 
@@ -100,8 +101,8 @@ export const TaskCard: FC<Props> = ({ task, onEdit, onDelete }) => {
     };
 
     const onAddComment = () => {
-        if (newComment.trim().length < 4) {
-            setErrorComment('El comentario debe tener mínimo 4 caracteres');
+        if (newComment.trim().length < 6) {
+            setErrorComment('El comentario debe tener mínimo 6 caracteres');
             return;
         }
         if (!newComment.trim() || !task) return;
@@ -125,7 +126,7 @@ export const TaskCard: FC<Props> = ({ task, onEdit, onDelete }) => {
         {/* Encabezado con avatar y botones */}
         <CardHeader
         avatar={
-            <Avatar sx={{ bgcolor: 'primary.light' }}>
+            <Avatar sx={{ bgcolor: `${color}` }}>
             {task.createdBy.charAt(0).toUpperCase()}
             </Avatar>
         }
@@ -134,7 +135,12 @@ export const TaskCard: FC<Props> = ({ task, onEdit, onDelete }) => {
             {task.name}
             </Typography>
         }
-        subheader={`Creado por ${task.createdBy}`}
+        subheader={
+            task.modifiedBy === 'no-modified'
+            ? `Creado por ${task.createdBy}`
+            : `Modificado por ${task.modifiedBy}`
+        }
+
         action={
             <Box
                 sx={{
@@ -173,7 +179,7 @@ export const TaskCard: FC<Props> = ({ task, onEdit, onDelete }) => {
                     </ListItem>
                 ) : (
                     task.comments.slice(0, visibleCount).map(({ id, text, createdBy }, index) => (
-                    <Fragment key={id}>
+                    (id)&&<Fragment key={id}>
                         {index > 0 && <Divider component="li" />}
                         <ListItem
                         sx={{

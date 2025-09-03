@@ -7,7 +7,7 @@ import type { Task } from '../../interfaces';
 
 interface TaskForm {
     name: string;
-    comments: { text: string }[];
+    comments: {id?: string, text: string, createdBy?: string }[];
     formValidations?: {
         name: [(value: string) => boolean, string];
         comments: [(value: { text: string, createdBy: string }[]) => boolean, string];
@@ -29,8 +29,10 @@ export const TaskModal = () => {
     const formValidations = {
         name: [ (value: string) => value.length >= 1, 'El nombre es obligatorio.'] as [(value: string) => boolean, string],
         comments: [
-            (value: { text: string }[]) => value.every(c => c.text.length >= 6),
-            'Cada comentario debe tener al menos 6 caracteres.'
+            (value: { text: string }[]) =>
+                value.every(c => c.text.trim().length >= 6) &&
+                new Set(value.map(c => c.text.trim())).size === value.length,
+            'Cada comentario debe tener al menos 6 caracteres y no estar duplicado.'
         ] as [(value: { text: string}[]) => boolean, string],
     };
     
@@ -84,12 +86,21 @@ export const TaskModal = () => {
                 createdBy: user?.username,
             }
         })
+
+        const wasModified =
+        name !== selectedTask?.name;
+
+        const modifiedBy = isEditing && wasModified
+        ? user?.username ?? 'no-modified'
+        : 'no-modified';
+
         
         const taskFormState: Task = {
             id: isEditing ? selectedTask!.id : '',
             name,
             comments:(selectedTask?.comments)?[...selectedTask.comments,...newComments] : newComments , 
             createdBy: (selectedTask?.createdBy)? selectedTask.createdBy : user?.username || 'Invitado',
+            modifiedBy: modifiedBy,
             projectId: selectedProject?.id || '', // Asegúrate de que el proyecto esté definido
             status: isEditing ? selectedTask!.status : 'no-seleccion',
         };

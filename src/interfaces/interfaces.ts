@@ -49,12 +49,13 @@ export interface Task {
     name: string;
     status: 'no-seleccion'|'in-progress' | 'done'|'review';
     createdBy: string;
+    modifiedBy:'no_modified'| string;
     projectId: string;
     comments: Comment[];
 }
 
 export interface Comment{
-    id: string,
+    id?: string,
     text: string,
     createdBy?: string, // User ID of the creator
 }

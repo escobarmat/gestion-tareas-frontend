@@ -84,6 +84,7 @@ export const RegisterPage = () => {
             flexDirection:'column',
             px: 2,
             mt:1,
+            mb: '1rem',
         }}
         >
         <ErrorMessage/>

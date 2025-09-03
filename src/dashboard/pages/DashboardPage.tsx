@@ -17,6 +17,14 @@ const STATUS_ORDER: Task['status'][] = [
     'done',
 ];
 
+const STATUS_COLORS: Record<Task['status'], string> = {
+  'no-seleccion': '#9e9e9e',     // gris
+  'in-progress': '#2196f3',      // azul
+  'review': '#ff9800',           // naranja
+  'done': '#4caf50',             // verde
+};
+
+
 export const DashboardPage = () => {
     
     // Tomo todas las tareas
@@ -144,6 +152,7 @@ export const DashboardPage = () => {
                 sx={{
                     width:{sm:`calc(100% - ${ 240 }px)`},
                     marginLeft:{sm:`${ 240 }px`},
+                    mb: '1rem',
                 }}
             
             >
@@ -157,7 +166,7 @@ export const DashboardPage = () => {
                     status={status}
                     tasks={tasksByStatus[status]}
                     onDrop={handleDrop}
-
+                    color={STATUS_COLORS[status]}
                 />
                 <TaskModal/>
                 </Grid>

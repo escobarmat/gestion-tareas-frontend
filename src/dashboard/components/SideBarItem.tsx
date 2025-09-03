@@ -188,14 +188,15 @@ export const SideBarItem = ({id, name , createdBy, collaboratingProyectUsernames
                 onClick={ onSelectProject }
                 sx={{
                     display: `${ showForm ? 'none' : 'flex'}`,
-                    flexDirection:'row',
-                    alignContent:'space-around',
-                    width:'100%'
+                    width:'100%',
+                    alignItems: 'center',
                 }}
             >
                 <ListItemButton
                     sx={{
-                        textAlign:'center'
+                        textAlign:'center',
+                        display:'flex',
+                        width:'80%'
                     }}
                 >
                     <ListItemIcon
@@ -224,8 +225,8 @@ export const SideBarItem = ({id, name , createdBy, collaboratingProyectUsernames
                     <ListItemButton
                         sx={{ 
                             display: `${showForm ? 'none' : 'flex'}`,
-                            flexDirection: 'column', alignItems: 'center',
-                            justifyContent: 'center', 
+                            width:'20%',
+                            flexDirection:'column',
                             gap: 1 
                         }}
                     >

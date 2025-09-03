@@ -12,10 +12,11 @@ interface Props {
     status: Task['status'];
     tasks: Task[];
     onDrop: (id: string, from: Task['status'], to: Task['status']) => void;
+    color: string;
 }
 
 export const DroppableList: FC<Props> = ({
-    status, tasks, onDrop
+    status, tasks, onDrop, color
 }) => {
     const { selectedProject, isEditing } = useProjectsStore();
     const { startOpenTaskModal } = useUiStore();
@@ -46,7 +47,7 @@ export const DroppableList: FC<Props> = ({
 
             sx={{
                 background: isOver ? 'rgba(25,118,210,0.1)' : 'transparent',
-                border: '1px dashed #1976d2',
+                border: `1px dashed ${color}`,
                 borderRadius: 1,
                 p: 1,
                 minHeight: 280,
@@ -76,7 +77,7 @@ export const DroppableList: FC<Props> = ({
                     </Grid>
                 ) : (
                     visibleTasks.map((task) => (
-                        <DraggableTask key={task.id} task={task} />
+                        <DraggableTask key={task.id} task={task} color={color} />
                     ))
                 )}
             </List>

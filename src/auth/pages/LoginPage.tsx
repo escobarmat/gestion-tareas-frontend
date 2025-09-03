@@ -75,6 +75,7 @@ export const LoginPage = () => {
             flexDirection: 'column',
             bgcolor: "background.default",
             px: 2,
+            mb: '1rem',
         }}
         >
         <ErrorMessage />

@@ -42,6 +42,14 @@ export const useAuthStore = () => {
                 "email":email,
                 "password":password,
             });
+
+            if(!data.ok){
+                (onLogout('Credenciales Incorrectas'))
+                setTimeout(() => {
+                dispatch(clearErrorMessage());
+                }, 10000);
+                return;
+            }
             
             localStorage.setItem('token', data.token);
             localStorage.setItem('token-init-date', new Date().getTime().toString());
@@ -54,7 +62,7 @@ export const useAuthStore = () => {
             }) );
 
         } catch (error) {
-            dispatch( onLogout('Credenciales incorrectas'));
+            dispatch( onLogout((error as any)?.response?.data?.msg || 'Ha ocurrido un error.'));
             setTimeout(() => {
                 dispatch( clearErrorMessage() );
             }, 10000);       

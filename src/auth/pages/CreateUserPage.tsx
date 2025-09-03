@@ -80,6 +80,7 @@ export const CreateUserPage = () => {
             justifyContent: "center",
             bgcolor: "background.default",
             px: 2,
+            mb: '1rem',
         }}
         >
         <ErrorMessage />
